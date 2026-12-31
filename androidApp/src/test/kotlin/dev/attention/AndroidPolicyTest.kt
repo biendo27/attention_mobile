@@ -56,6 +56,16 @@ class AndroidPolicyTest {
         assertEquals(0, window.minutes())
     }
 
+    @Test fun samePackageRemainsActiveUntilItsLastResumedInstancePauses() {
+        val window = UsageWindow(0, 360_000)
+        window.event(0, "a", Event.ACTIVITY_RESUMED)
+        window.event(60_000, "a", Event.ACTIVITY_RESUMED)
+        window.event(120_000, "a", Event.ACTIVITY_PAUSED)
+        window.event(240_000, "a", Event.ACTIVITY_PAUSED)
+        window.event(300_000, "a", Event.ACTIVITY_PAUSED)
+        assertEquals(4, window.minutes())
+    }
+
     @Test fun countsOpenAppsAndOverlapsOnceAndStopsOnLock() {
         val window = UsageWindow(60_000, 360_000)
         window.event(1, "a", Event.ACTIVITY_RESUMED)

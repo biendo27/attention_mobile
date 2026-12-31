@@ -9,7 +9,8 @@ import java.time.ZoneId
 
 // Count the union of foreground intervals, including multi-window use, once per local day.
 internal class UsageWindow(private val start: Long, private val end: Long) {
-    private val active = mutableSetOf<String>()
+    // Android exposes resume/pause pairs but no public activity instance ID.
+    private val active = mutableMapOf<String, Int>()
     private var opened = start
     private var total = 0L
     private var observed = false
@@ -19,8 +20,11 @@ internal class UsageWindow(private val start: Long, private val end: Long) {
         if (time >= start) observed = true
         val wasOpen = active.isNotEmpty()
         when (type) {
-            Event.ACTIVITY_RESUMED -> if (app != null) active.add(app)
-            Event.ACTIVITY_PAUSED -> if (app != null) active.remove(app)
+            Event.ACTIVITY_RESUMED -> if (app != null) active[app] = active.getOrDefault(app, 0) + 1
+            Event.ACTIVITY_PAUSED -> if (app != null) {
+                val remaining = active.getOrDefault(app, 0) - 1
+                if (remaining > 0) active[app] = remaining else active.remove(app)
+            }
             Event.SCREEN_NON_INTERACTIVE, Event.KEYGUARD_SHOWN, Event.DEVICE_SHUTDOWN -> active.clear()
         }
         if (!wasOpen && active.isNotEmpty()) opened = maxOf(start, time)
