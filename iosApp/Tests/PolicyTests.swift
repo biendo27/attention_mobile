@@ -56,6 +56,21 @@ final class PolicyTests: XCTestCase {
         XCTAssertTrue(blocked("two", 1))
     }
 
+    func testBlockTakesPriorityOverPromptOnlyWhileActive() {
+        var state = Snapshot()
+        state.protection = true
+        let both: Set<String> = ["BLOCK", "PROMPT"]
+        XCTAssertNil(state.shieldReason("app", in: ["BLOCK"], at: now))
+        XCTAssertEqual(state.shieldReason("app", in: both, at: now), .prompt)
+        state.schedules = [.init(start: now.localMinute, end: (now.localMinute + 60) % 1440)]
+        XCTAssertEqual(state.shieldReason("app", in: both, at: now), .schedule)
+        state.timer = .init(phase: "FOCUS", endMs: now.milliseconds + 60_000)
+        XCTAssertEqual(state.shieldReason("app", in: both, at: now), .focus)
+        XCTAssertEqual(state.shieldReason("app", in: ["PROMPT"], at: now), .prompt)
+        state.passes = ["app": now.milliseconds + 30_000]
+        XCTAssertNil(state.shieldReason("app", in: both, at: now))
+    }
+
     func testWidgetHidesGoalByDefaultAndOnNewDay() {
         var state = Snapshot()
         state.goal = "Read"
