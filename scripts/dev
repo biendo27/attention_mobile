@@ -16,6 +16,11 @@ doctor() {
         exit 1
     fi
     echo "Android SDK $sdk found in $ANDROID_HOME"
+    "$ANDROID_HOME/platform-tools/adb" version
+    # Avoid starting a persistent ADB daemon just to inspect a development machine.
+    if "$ANDROID_HOME/platform-tools/adb" server-status >/dev/null 2>&1; then
+        "$ANDROID_HOME/platform-tools/adb" devices | awk 'NR > 1 && NF {print "Device " ++n, $2} END {if (!n) print "No connected Android devices"}'
+    fi
 }
 
 tests=(:shared:testAndroidHostTest :androidApp:testDebugUnitTest)

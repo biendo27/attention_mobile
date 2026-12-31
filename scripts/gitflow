@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -eu
+head=${1:?head branch}
+base=${2:?base branch}
+title=${3:?pull request title}
+
+if ! [[ "$title" =~ ^(feat|fix|docs|test|chore|perf|refactor|ci|build|style|revert)(\([a-z0-9_./-]+\))?!?:[[:space:]].+ ]]; then
+    echo 'Use a conventional title such as feat(focus): add pause control' >&2
+    exit 1
+fi
+
+version='[0-9]+\.[0-9]+\.[0-9]+'
+work='[a-z0-9]+(-[a-z0-9]+)*'
+if [[ "$base" == develop ]]; then
+    [[ "$head" == main || "$head" =~ ^(feature|fix|docs|test|chore|perf|refactor|ci|build|sync)/$work$ ]] && exit 0
+elif [[ "$base" == main ]]; then
+    [[ "$head" =~ ^(hotfix|release)/$version$ ]] && exit 0
+elif [[ "$base" =~ ^release/$version$ ]]; then
+    [[ "$head" == main || "$head" =~ ^(fix|docs|test|sync)/$work$ ]] && exit 0
+fi
+echo "Unexpected Gitflow route from $head to $base" >&2
+exit 1
