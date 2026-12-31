@@ -112,7 +112,7 @@ final class Host: ObservableObject, IosHost {
     }
 
     static func availability(authorization: String, schedulingFailed: Bool) -> String {
-        schedulingFailed && authorization == "GRANTED" ? "UNAVAILABLE" : authorization
+        schedulingFailed && authorization == "GRANTED" ? "MONITORING_FAILED" : authorization
     }
 
     // The user can still change app selections after a scheduler error. Saving edits

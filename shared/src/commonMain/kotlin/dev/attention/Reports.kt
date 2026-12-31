@@ -18,7 +18,10 @@ import kotlinx.coroutines.delay
 internal fun Screen.Insights() {
     var weekly by remember { mutableStateOf(false) }
     var edit by remember { mutableStateOf(false) }
-    val allowed = data.usage && access[Access.USAGE] == Grant.GRANTED
+    val usageAccess = access[Access.USAGE]
+    // Screen Time can still render an authorized report when activity scheduling fails.
+    val allowed = data.usage && (usageAccess == Grant.GRANTED ||
+        (host.isIos && usageAccess == Grant.MONITORING_FAILED))
     val days = (now.day - if (weekly) 6 else 0)..now.day
     val totals = data.focusTotals(now)
     var usage by remember(allowed, now.day, data.apps[Group.BUDGET]) { mutableStateOf(emptyMap<Int, Int>()) }

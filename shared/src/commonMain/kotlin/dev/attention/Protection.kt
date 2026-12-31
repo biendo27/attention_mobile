@@ -33,13 +33,14 @@ internal fun Screen.Permission(key: Access) {
     val status = access[key]
     val label = when (status) {
         Grant.GRANTED -> t("Đã cấp", "Granted")
+        Grant.MONITORING_FAILED -> t("Đã cấp · Theo dõi bị gián đoạn", "Granted · Monitoring stopped")
         Grant.DENIED -> t("Bị từ chối", "Denied")
         Grant.UNAVAILABLE -> t("Không khả dụng", "Unavailable")
         else -> t("Chưa cấp", "Not granted")
     }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text("$name · $label", Modifier.weight(1f), color = Ink)
-        if (status != Grant.UNAVAILABLE && status != Grant.GRANTED) {
+        if (status == Grant.DENIED || status == Grant.UNKNOWN) {
             TextButton({ host.request(key) }) {
                 Text(if (status == Grant.DENIED) t("Thử lại", "Retry") else t("Cho phép", "Enable"))
             }
@@ -47,7 +48,7 @@ internal fun Screen.Permission(key: Access) {
     }
     if (status == Grant.DENIED) Note(t("Nếu vẫn bị từ chối, hãy kiểm tra $name trong cài đặt hệ thống.",
         "If access stays denied, check $name in system settings."))
-    if (status == Grant.UNAVAILABLE && host.isIos && key != Access.NOTIFICATIONS)
+    if ((status == Grant.UNAVAILABLE || status == Grant.MONITORING_FAILED) && host.isIos && key != Access.NOTIFICATIONS)
         Note(t("Kiểm tra Screen Time trên iPhone. Nếu không lập được lịch, hãy giảm số khung giờ rồi mở lại ứng dụng.",
             "Check Screen Time on your iPhone. If monitoring failed, reduce the number of schedules and reopen the app."))
 }
@@ -131,7 +132,7 @@ internal fun Screen.Protection() {
         else t("Dịch vụ trợ năng nhận biết ứng dụng đang mở và hiển thị lời nhắc hoặc màn hình chặn. Dữ liệu ở trên máy.",
             "The Accessibility service detects which app opens to show a prompt or block screen. Data stays on this device."))
         Permission(Access.PROTECTION)
-        if (data.protection && access[Access.PROTECTION] !in listOf(Grant.GRANTED, Grant.UNAVAILABLE))
+        if (data.protection && access[Access.PROTECTION] in listOf(Grant.UNKNOWN, Grant.DENIED))
             Note(t("Bảo vệ chưa hoạt động. Hãy cấp quyền.", "Protection is inactive until you grant access."))
         if (!data.protection && data.nativeFilter)
             Note(t("Bật bảo vệ để chạy bộ lọc ứng dụng gốc.", "Turn on protection to run the native filter."))

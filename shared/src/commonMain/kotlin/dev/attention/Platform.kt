@@ -7,7 +7,7 @@ import kotlinx.serialization.json.Json
 data class Moment(val nowMs: Long, val day: Int, val minute: Int, val midnightMs: Long,
                   val nextMidnightMs: Long = midnightMs + 86_400_000L)
 enum class Access { PROTECTION, USAGE, NOTIFICATIONS }
-enum class Grant { UNKNOWN, DENIED, GRANTED, UNAVAILABLE }
+enum class Grant { UNKNOWN, DENIED, GRANTED, MONITORING_FAILED, UNAVAILABLE }
 enum class Group { PROMPT, BLOCK, ALLOW, BUDGET }
 enum class Viewer { YOUTUBE, FACEBOOK, INSTAGRAM }
 data class AppChoice(val id: String, val label: String)

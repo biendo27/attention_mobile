@@ -17,7 +17,7 @@ final class PolicyTests: XCTestCase {
     }
 
     func testMonitoringFailureKeepsAuthorizationAndAvailabilitySeparate() {
-        XCTAssertEqual(Host.availability(authorization: "GRANTED", schedulingFailed: true), "UNAVAILABLE")
+        XCTAssertEqual(Host.availability(authorization: "GRANTED", schedulingFailed: true), "MONITORING_FAILED")
         XCTAssertEqual(Host.availability(authorization: "GRANTED", schedulingFailed: false), "GRANTED")
         XCTAssertEqual(Host.availability(authorization: "DENIED", schedulingFailed: true), "DENIED")
     }
