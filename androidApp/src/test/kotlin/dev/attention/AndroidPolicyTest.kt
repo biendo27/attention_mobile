@@ -56,6 +56,17 @@ class AndroidPolicyTest {
         assertEquals(0, window.minutes())
     }
 
+    @Test fun queuedAppTransitionEndsContinuationEvenAfterTheWindowDisappears() {
+        val keyboards = setOf("keyboard")
+        fun ends(app: String, type: Int? = null) = endsContinuation(app, "self", keyboards, type)
+        assertTrue(ends("other"))
+        assertFalse(ends("keyboard"))
+        assertFalse(ends("self"))
+        assertFalse(ends("com.android.systemui"))
+        assertFalse(ends("other", android.view.accessibility.AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY))
+        assertTrue(ends("other", android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION))
+    }
+
     @Test fun samePackageRemainsActiveUntilItsLastResumedInstancePauses() {
         val window = UsageWindow(0, 360_000)
         window.event(0, "a", Event.ACTIVITY_RESUMED)

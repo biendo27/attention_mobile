@@ -12,6 +12,7 @@ import android.os.SystemClock
 import android.os.PowerManager
 import android.view.View
 import android.view.WindowManager
+import android.view.inputmethod.InputMethodManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
@@ -20,6 +21,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+
+internal fun endsContinuation(source: CharSequence, self: String, keyboards: Set<String>, type: Int?): Boolean {
+    if (type != null) return type == AccessibilityWindowInfo.TYPE_APPLICATION
+    return !source.contentEquals(self) && !source.contentEquals("android") &&
+        !source.contentEquals("com.android.systemui") && keyboards.none { it.contentEquals(source) }
+}
 
 class Protection : AccessibilityService(), SharedPreferences.OnSharedPreferenceChangeListener {
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -34,6 +41,7 @@ class Protection : AccessibilityService(), SharedPreferences.OnSharedPreferenceC
     private var shown: Decision = Decision.ALLOW
     private var filtered = false
     private var connected = false
+    private var keyboards = emptySet<String>()
     private val refresh = Runnable { reconcile() }
 
     override fun onServiceConnected() {
@@ -73,9 +81,12 @@ class Protection : AccessibilityService(), SharedPreferences.OnSharedPreferenceC
         if (!connected || event.windowId < 0 || event.packageName == null) return
         val app = selected.firstOrNull { it.contentEquals(event.packageName) }
         if (app == null) {
-            // Ignore IME, system and overlay windows. Never inspect or save another app's content.
-            if (continued && event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
-                event.windowId != windowId && foreground(event.windowId)) reset()
+            if (!continued || event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
+                event.windowId == windowId) return
+            // A switch away and back can finish before this queued event arrives.
+            // Honor the transition even if the intermediate window has already disappeared.
+            val type = windows.firstOrNull { it.id == event.windowId }?.type
+            if (endsContinuation(event.packageName, packageName, keyboards, type)) reset()
             return
         }
         if (app != target) {
@@ -86,14 +97,14 @@ class Protection : AccessibilityService(), SharedPreferences.OnSharedPreferenceC
         reconcile()
     }
 
-    private fun foreground(id: Int = windowId): Boolean {
+    private fun foreground(): Boolean {
         if (!getSystemService(PowerManager::class.java).isInteractive ||
             getSystemService(KeyguardManager::class.java).isKeyguardLocked) return false
         // Do not cover other apps in split screen, the notification shade or system dialogs.
         val current = windows
         val visible = current.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
         val app = visible.singleOrNull() ?: return false
-        return app.id == id && app.isActive && app.isFocused
+        return app.id == windowId && app.isActive && app.isFocused
     }
 
     private fun reconcile() {
@@ -159,6 +170,8 @@ class Protection : AccessibilityService(), SharedPreferences.OnSharedPreferenceC
             if (foreground() && app == target) {
                 if (action == Decision.BLOCK) change { it.pass(app, now()) }
                 else {
+                    keyboards = getSystemService(InputMethodManager::class.java)
+                        .enabledInputMethodList.map { it.packageName }.toSet()
                     continued = true
                     subscribe(this@Protection.state())
                 }
@@ -202,6 +215,7 @@ class Protection : AccessibilityService(), SharedPreferences.OnSharedPreferenceC
         windowId = -1
         if (continued) {
             continued = false
+            keyboards = emptySet()
             if (connected) subscribe(this@Protection.state())
         }
         hide()
