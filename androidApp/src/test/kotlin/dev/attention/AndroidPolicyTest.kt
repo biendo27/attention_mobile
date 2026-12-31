@@ -1,7 +1,7 @@
 package dev.attention
 
 import android.app.usage.UsageEvents.Event
-import kotlin.test.Test
+import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
