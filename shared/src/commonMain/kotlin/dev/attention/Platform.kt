@@ -27,6 +27,7 @@ enum class Decision { ALLOW, BLOCK, PROMPT }
 @Serializable data class AttentionState(
     val language: String = "vi",
     val goal: String = "",
+    val goalDone: Boolean = false,
     val goalDay: Int = -1,
     val hideGoal: Boolean = true,
     val focusMinutes: Int = 25,

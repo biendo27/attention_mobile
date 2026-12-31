@@ -53,7 +53,7 @@ fun AttentionState.focusTotals(at: Moment): Map<Int, Long> = tick(at).credit(at)
 /** Only write at transitions, never on every displayed second. */
 fun AttentionState.tick(at: Moment): AttentionState {
     var state = this
-    if (goalDay != at.day && goal.isNotEmpty()) state = state.copy(goal = "", goalDay = -1)
+    if (goalDay != at.day && goal.isNotEmpty()) state = state.copy(goal = "", goalDone = false, goalDay = -1)
     if (passes.values.any { it <= at.nowMs }) state = state.copy(passes = passes.filterValues { it > at.nowMs })
     if (timer.phase != Phase.IDLE && timer.pausedMs == 0L && timer.endMs <= at.nowMs) {
         val restMs = breakMinutes * MINUTE
@@ -94,7 +94,7 @@ fun AttentionState.resume(at: Moment): AttentionState {
 fun AttentionState.stop(at: Moment): AttentionState = tick(at).credit(at).copy(timer = Timer())
 
 fun AttentionState.clearHistory(at: Moment): AttentionState = tick(at).let { state ->
-    state.copy(focusMs = emptyMap(), goal = "", goalDay = -1,
+    state.copy(focusMs = emptyMap(), goal = "", goalDone = false, goalDay = -1,
         timer = if (state.timer.phase == Phase.FOCUS) state.timer.copy(creditedUntilMs = at.nowMs,
         creditedDay = at.day, nextMidnightMs = at.nextMidnightMs) else state.timer)
 }
