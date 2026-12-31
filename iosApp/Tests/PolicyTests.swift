@@ -1,4 +1,5 @@
 import WebKit
+import UIKit
 import FamilyControls
 import XCTest
 @testable import Attention
@@ -13,6 +14,32 @@ final class PolicyTests: XCTestCase {
         XCTAssertTrue(window.includes(0))
         XCTAssertFalse(window.includes(30))
         XCTAssertFalse(Snapshot.Window(start: 30, end: 30).includes(30))
+    }
+
+    func testMonitoringFailureKeepsAuthorizationAndAvailabilitySeparate() {
+        XCTAssertEqual(Host.availability(authorization: "GRANTED", schedulingFailed: true), "UNAVAILABLE")
+        XCTAssertEqual(Host.availability(authorization: "GRANTED", schedulingFailed: false), "GRANTED")
+        XCTAssertEqual(Host.availability(authorization: "DENIED", schedulingFailed: true), "DENIED")
+    }
+
+    @MainActor
+    func testAppSwitcherPrivacyCoverIsOpaqueAndPreservesKeyWindow() throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let original = scene.windows
+        let key = scene.keyWindow
+        let host = Host()
+        let privacy = host.privacy
+        defer { privacy.update(scene, inactive: false) }
+        privacy.update(scene, inactive: true)
+        let cover = try XCTUnwrap(scene.windows.first { !original.contains($0) && !$0.isHidden })
+        XCTAssertTrue(cover.isOpaque)
+        XCTAssertGreaterThan(cover.windowLevel.rawValue, UIWindow.Level.alert.rawValue)
+        XCTAssertTrue(scene.keyWindow === key)
+        privacy.update(scene, inactive: false)
+        XCTAssertTrue(cover.isHidden)
+        host.state.hideGoal = false
+        privacy.update(scene, inactive: true)
+        XCTAssertFalse(scene.windows.contains { !original.contains($0) && !$0.isHidden })
     }
 
     func testAuthorizationTransitions() {

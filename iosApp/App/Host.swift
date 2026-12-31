@@ -25,6 +25,8 @@ final class Host: ObservableObject, IosHost {
     private var notifications = "UNKNOWN"
     private var writable = false
     private var initialized = false
+    private var schedulingFailed = false
+    @MainActor private(set) lazy var privacy = PrivacyCover(host: self)
     lazy var adapter = IosAdapter(host: self)
 
     func clock() -> Moment {
@@ -93,8 +95,11 @@ final class Host: ObservableObject, IosHost {
         #if !targetEnvironment(simulator)
         guard initialized else { return }
         guard writable else { Scheduler.stop(); return }
-        do { try Scheduler.synchronize(state, selections) }
-        catch {
+        do {
+            try Scheduler.synchronize(state, selections)
+            schedulingFailed = false
+        } catch {
+            schedulingFailed = true
             message = state.text("Không thể bật bảo vệ. Kiểm tra quyền và giảm số lịch.",
                                  "Monitoring stopped. Check access and reduce the number of schedules.")
         }
@@ -103,6 +108,16 @@ final class Host: ObservableObject, IosHost {
 
     func permission(key: String) -> String {
         if key == "NOTIFICATIONS" { return notifications }
+        return Self.availability(authorization: screenTimeAccess, schedulingFailed: schedulingFailed)
+    }
+
+    static func availability(authorization: String, schedulingFailed: Bool) -> String {
+        schedulingFailed && authorization == "GRANTED" ? "UNAVAILABLE" : authorization
+    }
+
+    // The user can still change app selections after a scheduler error. Saving edits
+    // or returning to the foreground retries registration with the current policy.
+    private var screenTimeAccess: String {
         #if targetEnvironment(simulator)
         return "UNAVAILABLE"
         #else
@@ -155,8 +170,14 @@ final class Host: ObservableObject, IosHost {
     }
 
     func choose(key: String) {
-        guard permission(key: "PROTECTION") == "GRANTED" else { explainAccess(); return }
-        panel = key == "PASS" ? .pass : .selection(key)
+        guard screenTimeAccess == "GRANTED" else { explainAccess(); return }
+        if key == "PASS" {
+            if schedulingFailed { synchronize() }
+            guard !schedulingFailed else { return }
+            panel = .pass
+        } else {
+            panel = .selection(key)
+        }
     }
 
     func count(key: String) -> Int32 { Int32(selections.tokens(key).count) }
@@ -178,7 +199,7 @@ final class Host: ObservableObject, IosHost {
     }
 
     func presentReport(weekly: Bool) {
-        guard permission(key: "USAGE") == "GRANTED" else { explainAccess(); return }
+        guard screenTimeAccess == "GRANTED" else { explainAccess(); return }
         guard state.usage, count(key: "BUDGET") > 0 else {
             message = state.text("Bật thống kê và chọn ứng dụng trước.", "Enable usage and choose budget apps first.")
             return
