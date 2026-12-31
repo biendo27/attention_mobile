@@ -1,0 +1,79 @@
+import XCTest
+@testable import Attention
+
+final class PolicyTests: XCTestCase {
+    private let now = Date(timeIntervalSince1970: 1_900_000_000)
+
+    func testOvernightWindowsIncludeStartOnly() {
+        let window = Snapshot.Window(start: 1380, end: 30)
+        XCTAssertFalse(window.includes(1379))
+        XCTAssertTrue(window.includes(1380))
+        XCTAssertTrue(window.includes(0))
+        XCTAssertFalse(window.includes(30))
+        XCTAssertFalse(Snapshot.Window(start: 30, end: 30).includes(30))
+    }
+
+    func testDeniedRevokedAndDisabledCannotShield() {
+        var state = Snapshot()
+        func shield(_ authorized: Bool) -> Bool {
+            state.shouldShield("one", in: ["PROMPT"], at: now, authorized: authorized)
+        }
+        XCTAssertFalse(shield(false))
+        state.protection = true
+        XCTAssertTrue(shield(true))
+        XCTAssertFalse(shield(false))
+        state.protection = false
+        XCTAssertFalse(shield(true))
+    }
+
+    func testFocusPassAndExactEndBoundaries() {
+        var state = Snapshot()
+        state.protection = true
+        state.timer = .init(phase: "FOCUS", endMs: now.milliseconds + 1_800_000)
+        state.passes = ["one": now.milliseconds + 900_000]
+        func blocked(_ id: String, _ seconds: TimeInterval) -> Bool {
+            state.shouldShield(id, in: ["BLOCK"], at: now.addingTimeInterval(seconds), authorized: true)
+        }
+        XCTAssertTrue(blocked("two", 1))
+        XCTAssertFalse(blocked("one", 899))
+        XCTAssertTrue(blocked("one", 900))
+        XCTAssertFalse(blocked("one", 1800))
+        XCTAssertFalse(state.shouldShield("two", in: ["ALLOW", "BLOCK", "PROMPT"], at: now, authorized: true))
+        state.timer.pausedMs = 500
+        XCTAssertFalse(blocked("two", 1))
+        state.schedules = [.init(start: now.localMinute, end: (now.localMinute + 60) % 1440)]
+        XCTAssertTrue(blocked("two", 1))
+    }
+
+    func testWidgetHidesGoalByDefaultAndOnNewDay() {
+        var state = Snapshot()
+        state.goal = "Read"
+        state.goalDay = now.localDay
+        XCTAssertNil(state.visibleGoal(at: now))
+        state.hideGoal = false
+        XCTAssertEqual(state.visibleGoal(at: now), "Read")
+        XCTAssertNil(state.visibleGoal(at: now.addingTimeInterval(90_000)))
+    }
+
+    func testViewerBlocksOtherSitesAndInsecureNavigation() {
+        let site = ViewerSite.youtube
+        XCTAssertTrue(site.permits(site.start))
+        XCTAssertTrue(site.permits(URL(string: "https://youtube.com/watch")))
+        for value in ["https://youtube.com.example.org", "https://notyoutube.com", "http://youtube.com",
+                      "https://user@youtube.com", "https://youtube.com:8080", "file:///tmp/local"] {
+            XCTAssertFalse(site.permits(URL(string: value)), value)
+        }
+        XCTAssertNotNil(Bundle.main.url(forResource: "attention", withExtension: "js"))
+    }
+
+    #if targetEnvironment(simulator)
+    func testSimulatorReportsUnavailableWithoutRequestingAccess() {
+        let host = Host()
+        XCTAssertEqual(host.permission(key: "PROTECTION"), "UNAVAILABLE")
+        XCTAssertEqual(host.permission(key: "USAGE"), "UNAVAILABLE")
+        host.choose(key: "PROMPT")
+        XCTAssertNil(host.panel)
+        XCTAssertNotNil(host.message)
+    }
+    #endif
+}
