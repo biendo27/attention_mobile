@@ -49,23 +49,35 @@ class Protection : AccessibilityService(), SharedPreferences.OnSharedPreferenceC
     private fun configure() {
         val state = state()
         selected = state.protectedIds() - excludedApps()
-        serviceInfo = serviceInfo.apply {
-            // An empty package list means every app. Subscribe only to ourselves when disabled.
-            packageNames = selected.ifEmpty { setOf(packageName) }.toTypedArray()
-            eventTypes = if (selected.isEmpty()) 0 else AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
-            flags = if (selected.isEmpty()) 0 else AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
-            if (state.nativeFilter && selected.any { it in supported }) {
-                eventTypes = eventTypes or AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
-                flags = flags or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
-            }
-        }
+        subscribe(state)
         reconcile()
     }
 
+    private fun subscribe(state: AttentionState) {
+        serviceInfo = serviceInfo.apply {
+            // During one-time continuation, observe transitions without collecting content events.
+            // Keep native filtering on the selected window via the existing periodic check.
+            val watchingExit = continued && target?.let { it in selected } == true
+            packageNames = if (watchingExit) emptyArray() else selected.ifEmpty { setOf(packageName) }.toTypedArray()
+            notificationTimeout = if (watchingExit) 0L else 120L
+            eventTypes = if (selected.isEmpty()) 0 else AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+            flags = if (selected.isEmpty()) 0 else AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+            if (state.nativeFilter && selected.any { it in supported }) {
+                if (!watchingExit) eventTypes = eventTypes or AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+                flags = flags or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
+            }
+        }
+    }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
-        if (!connected) return
-        val app = event.packageName?.toString() ?: return
-        if (app !in selected || event.windowId < 0) return
+        if (!connected || event.windowId < 0 || event.packageName == null) return
+        val app = selected.firstOrNull { it.contentEquals(event.packageName) }
+        if (app == null) {
+            // Ignore IME, system and overlay windows. Never inspect or save another app's content.
+            if (continued && event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+                event.windowId != windowId && foreground(event.windowId)) reset()
+            return
+        }
         if (app != target) {
             reset()
             target = app
@@ -74,14 +86,14 @@ class Protection : AccessibilityService(), SharedPreferences.OnSharedPreferenceC
         reconcile()
     }
 
-    private fun foreground(): Boolean {
+    private fun foreground(id: Int = windowId): Boolean {
         if (!getSystemService(PowerManager::class.java).isInteractive ||
             getSystemService(KeyguardManager::class.java).isKeyguardLocked) return false
         // Do not cover other apps in split screen, the notification shade or system dialogs.
         val current = windows
         val visible = current.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
         val app = visible.singleOrNull() ?: return false
-        return app.id == windowId && app.isActive && app.isFocused
+        return app.id == id && app.isActive && app.isFocused
     }
 
     private fun reconcile() {
@@ -115,7 +127,9 @@ class Protection : AccessibilityService(), SharedPreferences.OnSharedPreferenceC
     }
 
     private fun isFeed(app: String): Boolean {
-        val root = rootInActiveWindow ?: return false
+        // Resolve only the selected window, even if another app just took focus.
+        val root = windows.firstOrNull { it.id == windowId && it.isActive && it.isFocused }?.root
+            ?: return false
         if (root.windowId != windowId || root.packageName?.toString() != app) return false
         val visible = mutableSetOf<String>()
         val tabs = mutableSetOf<String>()
@@ -144,7 +158,10 @@ class Protection : AccessibilityService(), SharedPreferences.OnSharedPreferenceC
         }, proceed = {
             if (foreground() && app == target) {
                 if (action == Decision.BLOCK) change { it.pass(app, now()) }
-                else continued = true
+                else {
+                    continued = true
+                    subscribe(this@Protection.state())
+                }
             }
             reconcile()
         })
@@ -183,7 +200,10 @@ class Protection : AccessibilityService(), SharedPreferences.OnSharedPreferenceC
         handler.removeCallbacks(refresh)
         target = null
         windowId = -1
-        continued = false
+        if (continued) {
+            continued = false
+            if (connected) subscribe(this@Protection.state())
+        }
         hide()
     }
 
