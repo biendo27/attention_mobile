@@ -39,10 +39,17 @@ struct Selections: Codable {
 
 enum Shields {
     static let store = ManagedSettingsStore(named: .init("attention"))
-    static var authorized: Bool { AuthorizationCenter.shared.authorizationStatus == .approved }
+    static func permits(_ status: AuthorizationStatus) -> Bool {
+        #if compiler(>=6.3)
+        if #available(iOS 26.4, *), status == .approvedWithDataAccess { return true }
+        #endif
+        return status == .approved
+    }
 
-    static func reconcile() throws {
-        guard authorized else { store.clearAllSettings(); return }
+    static var authorized: Bool { permits(AuthorizationCenter.shared.authorizationStatus) }
+    static var monitoring: Bool { (try? Vault.load("monitor-active")) == Data([1]) }
+
+    static func reconcile(setMonitoring: Bool? = nil) throws {
         // Callbacks may race the app. Serialize the read and apply against the latest snapshot.
         let url = try Vault.directory().appendingPathComponent("shield.lock")
         let fd = open(url.path, O_CREAT | O_RDWR, 0o600)
@@ -50,6 +57,12 @@ enum Shields {
         defer { close(fd) }
         guard flock(fd, LOCK_EX) == 0 else { throw CocoaError(.fileWriteUnknown) }
         defer { flock(fd, LOCK_UN) }
+        // stopMonitoring can itself deliver intervalDidEnd. A late callback must not
+        // restore shields after scheduling failed or authorization was revoked.
+        if let setMonitoring, setMonitoring != monitoring {
+            try Vault.save(Data([setMonitoring ? 1 : 0]), as: "monitor-active")
+        }
+        guard monitoring, authorized else { store.clearAllSettings(); return }
         let state = try Vault.snapshot()
         let date = Date()
         let blocked = try Selections.read().entries.filter {

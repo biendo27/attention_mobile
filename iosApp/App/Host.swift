@@ -91,7 +91,8 @@ final class Host: ObservableObject, IosHost {
 
     func synchronize() {
         #if !targetEnvironment(simulator)
-        guard initialized, writable else { return }
+        guard initialized else { return }
+        guard writable else { Scheduler.stop(); return }
         do { try Scheduler.synchronize(state, selections) }
         catch {
             message = state.text("Không thể bật bảo vệ. Kiểm tra quyền và giảm số lịch.",
@@ -106,12 +107,10 @@ final class Host: ObservableObject, IosHost {
         return "UNAVAILABLE"
         #else
         guard writable else { return "UNAVAILABLE" }
-        switch AuthorizationCenter.shared.authorizationStatus {
-        case .approved: return "GRANTED"
-        case .denied: return "DENIED"
-        case .notDetermined: return "UNKNOWN"
-        @unknown default: return "UNAVAILABLE"
-        }
+        let status = AuthorizationCenter.shared.authorizationStatus
+        if Shields.permits(status) { return "GRANTED" }
+        if status == .denied { return "DENIED" }
+        return status == .notDetermined ? "UNKNOWN" : "UNAVAILABLE"
         #endif
     }
 

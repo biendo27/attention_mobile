@@ -1,4 +1,5 @@
 import WebKit
+import FamilyControls
 import XCTest
 @testable import Attention
 
@@ -12,6 +13,15 @@ final class PolicyTests: XCTestCase {
         XCTAssertTrue(window.includes(0))
         XCTAssertFalse(window.includes(30))
         XCTAssertFalse(Snapshot.Window(start: 30, end: 30).includes(30))
+    }
+
+    func testAuthorizationTransitions() {
+        XCTAssertFalse(Shields.permits(.notDetermined))
+        XCTAssertTrue(Shields.permits(.approved))
+        XCTAssertFalse(Shields.permits(.denied))
+        #if compiler(>=6.3)
+        if #available(iOS 26.4, *) { XCTAssertTrue(Shields.permits(.approvedWithDataAccess)) }
+        #endif
     }
 
     func testDeniedRevokedAndDisabledCannotShield() {
