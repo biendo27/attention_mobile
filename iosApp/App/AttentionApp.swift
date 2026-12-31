@@ -13,7 +13,10 @@ struct AttentionApplication: App {
         WindowGroup {
             ComposeScreen(host: host)
                 .ignoresSafeArea()
-                .onAppear { host.activate() }
+                .onAppear {
+                    _ = host.privacy
+                    host.activate()
+                }
                 .onChange(of: phase) { if $0 == .active { host.activate() } }
                 .onReceive(AuthorizationCenter.shared.$authorizationStatus.receive(on: DispatchQueue.main)) { status in
                     if !Shields.permits(status) { host.panel = nil }
