@@ -39,7 +39,7 @@
   const pause = document.createElement("div");
   pause.id = "attention-pause";
   pause.setAttribute("role", "status");
-  const vi = navigator.language.toLowerCase().startsWith("vi");
+  const vi = "__ATTENTION_LANGUAGE__" === "vi";
   pause.append(vi ? "Attention · Đã ẩn video ngắn" : "Attention · Short videos are hidden");
   const home = document.createElement("a");
   home.href = "/";

@@ -52,6 +52,7 @@ class FilteredViewer : ComponentActivity() {
             return finish()
         }
         val script = assets.open("attention.js").bufferedReader().use { it.readText() }
+            .replace("__ATTENTION_LANGUAGE__", state.say("en", "vi"))
         val origins = viewer.origins().joinToString(",") { "'$it'" }
         val web = WebView(this)
         browser = web

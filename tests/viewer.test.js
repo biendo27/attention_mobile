@@ -25,8 +25,10 @@ for (const [host, feed, short, useful] of cases) {
       body: '<!doctype html><body><nav>Search and messages</nav></body>',
     }))
     await page.goto('https://' + host)
-    await page.evaluate(script)
-    await page.evaluate(script)
+    const language = host.startsWith('m.') ? 'en' : 'vi'
+    const localized = script.replace('__ATTENTION_LANGUAGE__', language)
+    await page.evaluate(localized)
+    await page.evaluate(localized)
     assert.equal(await page.locator('#attention-filter').count(), 1)
     await page.evaluate(html => document.body.insertAdjacentHTML('beforeend', html), feed)
     assert.equal(await page.locator('#feed').isVisible(), false)
@@ -35,6 +37,7 @@ for (const [host, feed, short, useful] of cases) {
     const go = path => page.evaluate(path => history.pushState({}, '', path), path)
     await go(short)
     await page.locator('#attention-pause').waitFor({ timeout: 3000 })
+    assert.equal(await page.locator('#attention-pause a').textContent(), language === 'vi' ? 'Về trang chủ' : 'Go home')
     assert.equal(await page.locator('nav').isVisible(), false)
     await go(useful)
     await page.locator('#feed').waitFor({ timeout: 3000 })

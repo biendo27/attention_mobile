@@ -193,7 +193,7 @@ final class Host: ObservableObject, IosHost {
             message = state.text("Không tìm thấy bộ lọc.", "The bundled filter is unavailable.")
             return
         }
-        panel = .viewer(choice, script)
+        panel = .viewer(choice, script.replacingOccurrences(of: "__ATTENTION_LANGUAGE__", with: state.text("vi", "en")))
     }
 
     func eraseHistory() {

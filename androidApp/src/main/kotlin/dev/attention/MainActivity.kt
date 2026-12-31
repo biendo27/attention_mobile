@@ -14,6 +14,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -29,6 +30,7 @@ class MainActivity : ComponentActivity(), AttentionPlatform {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = true
         protectPreview(read())
         setContent { AttentionApp(this@MainActivity) }
         lifecycleScope.launch {
@@ -75,8 +77,8 @@ class MainActivity : ComponentActivity(), AttentionPlatform {
         val state = read()
         val explanation = when (access) {
             Access.PROTECTION -> state.say(
-                "Allow Attention in Accessibility to detect selected apps and show prompts or temporary blocks. Optional feed filtering inspects interface IDs on those screens. No screen content is stored or sent. Revoke access anytime in Settings.",
-                "Cho phép Attention trong Trợ năng để nhận biết ứng dụng đã chọn và nhắc hoặc chặn tạm thời. Bộ lọc tùy chọn kiểm tra mã giao diện trên các màn hình này. Không lưu hay gửi nội dung màn hình. Có thể thu hồi quyền trong Cài đặt.")
+                "Allow Attention in Accessibility to detect selected apps and show prompts or temporary blocks. After you choose Continue this time, Attention checks window changes across apps until you leave, without reading other apps’ content. Optional feed filtering inspects interface IDs on those screens. No screen content is stored or sent. Revoke access anytime in Settings.",
+                "Cho phép Attention trong Trợ năng để nhận biết ứng dụng đã chọn và nhắc hoặc chặn tạm thời. Khi chọn Tiếp tục lần này, Attention chỉ theo dõi việc chuyển cửa sổ giữa các ứng dụng cho đến khi bạn rời đi, không đọc nội dung ứng dụng khác. Bộ lọc tùy chọn kiểm tra mã giao diện trên các màn hình này. Không lưu hay gửi nội dung màn hình. Có thể thu hồi quyền trong Cài đặt.")
             Access.USAGE -> state.say(
                 "Usage access shows time spent in selected apps and checks your daily budget locally. Android grants access to all usage events. Only selected app totals are shown.",
                 "Quyền truy cập dữ liệu sử dụng cho phép đọc sự kiện của mọi ứng dụng. Attention chỉ tính thời gian các ứng dụng đã chọn và kiểm tra hạn mức trên thiết bị.")

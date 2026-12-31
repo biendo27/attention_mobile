@@ -120,7 +120,8 @@ internal fun Screen.Settings() {
     }
     Panel {
         Heading(t("Quyền riêng tư", "Privacy"))
-        Toggle(t("Ẩn mục tiêu trong bản xem trước", "Hide goal in previews"), data.hideGoal) { hide ->
+        Toggle(t("Ẩn mục tiêu trên tiện ích, lời nhắc và bản xem trước",
+            "Hide goal on widgets, prompts and app previews"), data.hideGoal) { hide ->
             change { copy(hideGoal = hide) }
         }
         Note(t("Không cần tài khoản. Mục tiêu và lịch sử tập trung ở trên máy. Trình xem kết nối với các trang đã chọn.",

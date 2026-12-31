@@ -46,7 +46,8 @@ internal fun Screen.Today(reviewProtection: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("Attention", Modifier.weight(1f), color = Ink, fontFamily = FontFamily.Serif, fontSize = 28.sp)
-                    TextButton({ timeEditor = true }, enabled = idle) {
+                    TextButton({ timeEditor = true }, enabled = idle,
+                        colors = ButtonDefaults.textButtonColors(disabledContentColor = Muted)) {
                         Text("${data.focusMinutes} / ${data.breakMinutes} " + t("phút", "min"),
                             Modifier.semantics { contentDescription = t("Thời lượng phiên", "Session lengths") })
                     }
