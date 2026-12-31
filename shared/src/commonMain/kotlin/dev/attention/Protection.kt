@@ -40,9 +40,15 @@ internal fun Screen.Permission(key: Access) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text("$name · $label", Modifier.weight(1f), color = Ink)
         if (status != Grant.UNAVAILABLE && status != Grant.GRANTED) {
-            TextButton({ host.request(key) }) { Text(t("Cho phép", "Enable")) }
+            TextButton({ host.request(key) }) {
+                Text(if (status == Grant.DENIED) t("Thử lại", "Retry") else t("Cho phép", "Enable"))
+            }
         }
     }
+    if (status == Grant.DENIED) Note(t("Nếu vẫn bị từ chối, hãy kiểm tra $name trong cài đặt hệ thống.",
+        "If access stays denied, check $name in system settings."))
+    if (status == Grant.UNAVAILABLE && host.isIos && key != Access.NOTIFICATIONS)
+        Note(t("Cần iPhone hỗ trợ Screen Time.", "Requires an iPhone with Screen Time available."))
 }
 
 private fun Screen.name(group: Group) = when (group) {
@@ -126,6 +132,8 @@ internal fun Screen.Protection() {
         Permission(Access.PROTECTION)
         if (data.protection && access[Access.PROTECTION] != Grant.GRANTED)
             Note(t("Bảo vệ chưa hoạt động. Hãy cấp quyền.", "Protection is inactive until you grant access."))
+        if (!data.protection && data.nativeFilter)
+            Note(t("Bật bảo vệ để chạy bộ lọc ứng dụng gốc.", "Turn on protection to run the native filter."))
     }
     Panel {
         Heading(t("Ứng dụng", "Apps"))

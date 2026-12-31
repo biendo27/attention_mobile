@@ -77,7 +77,7 @@ fun AttentionApp(platform: AttentionPlatform) {
         Column(Modifier.fillMaxSize().background(Paper)) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                 key(tab) {
-                    if (tab == 0) screen.Today()
+                    if (tab == 0) screen.Today { tab = 1 }
                     else Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().statusBarsPadding()
                         .verticalScroll(rememberScrollState()).padding(20.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)) {
