@@ -63,7 +63,7 @@ targets:
     sources: [ShieldAction, Core]
   ShieldConfiguration:
     templates: [Extension]
-    sources: [ShieldConfiguration, Core]
+    sources: [ShieldConfiguration, Core, ScreenTime/Selections.swift]
   Report:
     type: extensionkit-extension
     templates: [Extension]

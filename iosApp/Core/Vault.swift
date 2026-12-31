@@ -32,6 +32,8 @@ enum Vault {
         try data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
+    static var monitoring: Bool { (try? load("monitor-active")) == Data([1]) }
+
     static func snapshot() throws -> Snapshot {
         guard let data = try load("state") else { return .init() }
         return try JSONDecoder().decode(Snapshot.self, from: data)
@@ -82,12 +84,18 @@ struct Snapshot: Decodable {
     func focusEnd(at date: Date) -> Int64? {
         timer.phase == "FOCUS" && timer.pausedMs == 0 && timer.endMs > date.milliseconds ? timer.endMs : nil
     }
-    func locked(at date: Date) -> Bool {
-        focusEnd(at: date) != nil || schedules.contains { $0.includes(date.localMinute) }
+    enum ShieldReason { case focus, schedule, prompt }
+
+    func shieldReason(_ id: String, in groups: Set<String>, at date: Date) -> ShieldReason? {
+        guard protection, !groups.contains("ALLOW"), (passes[id] ?? 0) <= date.milliseconds else { return nil }
+        if groups.contains("BLOCK") {
+            if focusEnd(at: date) != nil { return .focus }
+            if schedules.contains(where: { $0.includes(date.localMinute) }) { return .schedule }
+        }
+        return groups.contains("PROMPT") ? .prompt : nil
     }
+
     func shouldShield(_ id: String, in groups: Set<String>, at date: Date, authorized: Bool) -> Bool {
-        guard authorized, protection, !groups.contains("ALLOW"),
-              (passes[id] ?? 0) <= date.milliseconds else { return false }
-        return groups.contains("PROMPT") || (groups.contains("BLOCK") && locked(at: date))
+        authorized && shieldReason(id, in: groups, at: date) != nil
     }
 }

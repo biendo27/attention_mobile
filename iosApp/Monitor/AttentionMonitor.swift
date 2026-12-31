@@ -20,7 +20,7 @@ final class AttentionMonitor: DeviceActivityMonitor {
 
     override func eventDidReachThreshold(_ event: DeviceActivityEvent.Name, activity: DeviceActivityName) {
         super.eventDidReachThreshold(event, activity: activity)
-        guard Shields.monitoring, Shields.authorized, let state = try? Vault.snapshot(), state.usage,
+        guard Vault.monitoring, Shields.authorized, let state = try? Vault.snapshot(), state.usage,
               activity.rawValue == "budget-\(state.budgetMinutes)" else { return }
         let limit = event.rawValue == "limit"
         let day = Date().localDay
