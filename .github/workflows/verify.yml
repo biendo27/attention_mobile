@@ -10,7 +10,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: verify-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: verify-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -73,7 +73,14 @@ jobs:
           java-version: '25'
           cache: gradle
       - run: command -v xcodegen || brew install xcodegen
-      - run: ./scripts/ios-test
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.konan/dependencies
+          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
+      - name: Link shared framework for Apple silicon
+        run: ./gradlew :shared:linkDebugFrameworkIosSimulatorArm64
+      - name: Build native targets and run XCTest
+        run: ./scripts/ios-test
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
