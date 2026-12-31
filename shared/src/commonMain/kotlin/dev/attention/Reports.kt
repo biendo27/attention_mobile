@@ -43,6 +43,8 @@ internal fun Screen.Insights() {
         if (!allowed) {
             Note(t("Bật thống kê và cấp quyền để xem thời gian sử dụng.",
                 "Turn on usage tracking and grant access to see screen time."))
+        } else if (selected(Group.BUDGET) == 0) {
+            Note(t("Chọn ứng dụng trong phần giới hạn hàng ngày.", "Select apps under Daily budget to begin."))
         } else if (host.isIos) {
             OutlinedButton({ host.showReport(weekly) }) {
                 Text(if (weekly) t("Xem báo cáo tuần", "View weekly report") else t("Xem báo cáo ngày", "View daily report"))

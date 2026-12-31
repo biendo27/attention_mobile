@@ -46,6 +46,7 @@ internal class Screen(val host: AttentionPlatform) {
     var counts by mutableStateOf(emptyMap<Group, Int>())
         private set
     fun t(vi: String, en: String) = if (data.language == "vi") vi else en
+    fun selected(group: Group) = if (host.isIos) counts[group] ?: 0 else data.apps[group].orEmpty().size
     fun change(edit: AttentionState.(Moment) -> AttentionState) {
         val at = host.moment()
         now = at
@@ -77,7 +78,7 @@ fun AttentionApp(platform: AttentionPlatform) {
         Column(Modifier.fillMaxSize().background(Paper)) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                 key(tab) {
-                    if (tab == 0) screen.Today()
+                    if (tab == 0) screen.Today { tab = 1 }
                     else Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().statusBarsPadding()
                         .verticalScroll(rememberScrollState()).padding(20.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)) {

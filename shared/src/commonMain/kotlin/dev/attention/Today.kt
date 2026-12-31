@@ -31,7 +31,7 @@ import kotlin.math.sin
 internal fun Int.two() = toString().padStart(2, '0')
 
 @Composable
-internal fun Screen.Today() {
+internal fun Screen.Today(reviewProtection: () -> Unit) {
     var goalEditor by remember { mutableStateOf(false) }
     var timeEditor by remember { mutableStateOf(false) }
     val timer = data.timer
@@ -67,7 +67,12 @@ internal fun Screen.Today() {
                             Modifier.semantics { contentDescription = mark })
                     }
                 }
-                Spacer(Modifier.height((height * .045f).coerceAtMost(40.dp)))
+                if (data.protection && access[Access.PROTECTION] != Grant.GRANTED) {
+                    TextButton(reviewProtection) {
+                        Text(t("Bảo vệ chưa hoạt động · Kiểm tra quyền", "Protection inactive · Review access"),
+                            color = Color(0xff853920), fontWeight = FontWeight.SemiBold)
+                    }
+                } else Spacer(Modifier.height((height * .045f).coerceAtMost(40.dp)))
                 val total = if (idle) data.focusMinutes * 60_000L else timer.durationMs
                 val remain = if (idle) total else timer.remaining(now)
                 val seconds = ((remain + 999) / 1000).toInt()
