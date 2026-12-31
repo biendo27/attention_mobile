@@ -7,6 +7,26 @@ enum ViewerSite: String {
     var domain: String { rawValue.lowercased() + ".com" }
     var start: URL { URL(string: "https://" + (self == .instagram ? "www." : "m.") + domain + "/")! }
 
+    // Permit media and static files for the selected service only. This list is local and
+    // contains no visited URLs or user identifiers.
+    var networkRules: String {
+        let hosts: [String]
+        switch self {
+        case .youtube: hosts = [domain, "ytimg.com", "googlevideo.com", "ggpht.com", "gstatic.com"]
+        case .facebook: hosts = [domain, "fbcdn.net", "fbsbx.com"]
+        case .instagram: hosts = [domain, "cdninstagram.com", "fbcdn.net"]
+        }
+        let deny = #"{"trigger":{"url-filter":".*"},"action":{"type":"block"}}"#
+        let local = ["data:", "blob:"].map { scheme in
+            #"{"trigger":{"url-filter":"^\#(scheme)"},"action":{"type":"ignore-previous-rules"}}"#
+        }
+        let exceptions = hosts.map { name -> String in
+            let literal = name.replacingOccurrences(of: ".", with: "[.]")
+            return #"{"trigger":{"url-filter":"^https://([a-z0-9-]+[.])*\#(literal)/"},"action":{"type":"ignore-previous-rules"}}"#
+        }
+        return "[" + ([deny] + local + exceptions).joined(separator: ",") + "]"
+    }
+
     func permits(_ url: URL?) -> Bool {
         guard let url, url.scheme == "https", let host = url.host?.lowercased(),
               url.user == nil, url.password == nil, url.port == nil || url.port == 443 else { return false }
@@ -29,7 +49,14 @@ struct FilteredViewer: UIViewRepresentable {
         let view = WKWebView(frame: .zero, configuration: config)
         view.allowsBackForwardNavigationGestures = true
         view.navigationDelegate = context.coordinator
-        view.load(URLRequest(url: site.start))
+        WKContentRuleListStore.default().compileContentRuleList(
+            forIdentifier: "attention-" + site.rawValue, encodedContentRuleList: site.networkRules
+        ) { [weak view] rules, _ in
+            guard let view else { return }
+            guard let rules else { onFailure(); return }
+            view.configuration.userContentController.add(rules)
+            view.load(URLRequest(url: site.start))
+        }
         return view
     }
 
@@ -41,8 +68,13 @@ struct FilteredViewer: UIViewRepresentable {
 
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-            let allow = action.targetFrame?.isMainFrame == false || viewer.site.permits(action.request.url)
+            let allow = action.targetFrame != nil && viewer.site.permits(action.request.url)
             decisionHandler(allow ? .allow : .cancel)
+        }
+
+        func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse,
+                     decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+            decisionHandler(response.canShowMIMEType && viewer.site.permits(response.response.url) ? .allow : .cancel)
         }
 
         func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {

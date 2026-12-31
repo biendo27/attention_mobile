@@ -10,7 +10,8 @@ final class LaunchTests: XCTestCase {
         XCTAssertTrue(protection.waitForExistence(timeout: 30))
         capture("Today")
         protection.tap()
-        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5))
+        let status = tabs.matching(NSPredicate(format: "label CONTAINS %@", "Screen Time")).firstMatch
+        XCTAssertTrue(status.waitForExistence(timeout: 10))
         capture("Protection")
     }
 

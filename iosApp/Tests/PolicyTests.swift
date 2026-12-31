@@ -1,3 +1,4 @@
+import WebKit
 import XCTest
 @testable import Attention
 
@@ -64,6 +65,16 @@ final class PolicyTests: XCTestCase {
             XCTAssertFalse(site.permits(URL(string: value)), value)
         }
         XCTAssertNotNil(Bundle.main.url(forResource: "attention", withExtension: "js"))
+    }
+
+    @MainActor
+    func testWebKitAcceptsEachNetworkPolicy() async throws {
+        for site in [ViewerSite.youtube, .instagram, .facebook] {
+            let rules = try await WKContentRuleListStore.default().compileContentRuleList(
+                forIdentifier: "test-" + site.rawValue, encodedContentRuleList: site.networkRules
+            )
+            XCTAssertNotNil(rules)
+        }
     }
 
     #if targetEnvironment(simulator)
