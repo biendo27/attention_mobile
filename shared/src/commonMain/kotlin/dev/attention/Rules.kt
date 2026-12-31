@@ -42,14 +42,9 @@ private fun AttentionState.credit(at: Moment): AttentionState {
     fun add(day: Int, ms: Long) {
         if (ms > 0) totals[day] = (totals[day] ?: 0L) + ms
     }
-    // If the host slept for multiple days, infer the earlier day from the last midnight.
-    var cursor = start
-    while (cursor < end) {
-        val daysAgo = maxOf(0, (at.midnightMs - cursor + 86_399_999L) / 86_400_000L)
-        val next = if (daysAgo == 0L) end else minOf(end, at.midnightMs - (daysAgo - 1) * 86_400_000L)
-        add(at.day - daysAgo.toInt(), next - cursor)
-        cursor = next
-    }
+    val boundary = timer.nextMidnightMs
+    add(timer.creditedDay, minOf(end, boundary) - start)
+    add(timer.creditedDay + 1, end - maxOf(start, boundary))
     return copy(focusMs = totals, timer = timer.copy(creditedUntilMs = end))
 }
 
@@ -78,7 +73,8 @@ fun AttentionState.start(at: Moment): AttentionState {
     val state = tick(at)
     if (state.timer.phase != Phase.IDLE) return state
     val duration = focusMinutes.coerceIn(1, 120) * MINUTE
-    return state.copy(timer = Timer(Phase.FOCUS, at.nowMs + duration, durationMs = duration, creditedUntilMs = at.nowMs))
+    return state.copy(timer = Timer(Phase.FOCUS, at.nowMs + duration, durationMs = duration, creditedUntilMs = at.nowMs,
+        creditedDay = at.day, nextMidnightMs = at.nextMidnightMs))
 }
 
 fun AttentionState.pause(at: Moment): AttentionState {
@@ -91,12 +87,14 @@ fun AttentionState.resume(at: Moment): AttentionState {
     val state = tick(at)
     if (state.timer.pausedMs == 0L) return state
     return state.copy(timer = state.timer.copy(endMs = at.nowMs + state.timer.pausedMs,
-        pausedMs = 0, creditedUntilMs = at.nowMs))
+        pausedMs = 0, creditedUntilMs = at.nowMs,
+        creditedDay = at.day, nextMidnightMs = at.nextMidnightMs))
 }
 
 fun AttentionState.stop(at: Moment): AttentionState = tick(at).credit(at).copy(timer = Timer())
 
 fun AttentionState.clearHistory(at: Moment): AttentionState = tick(at).let { state ->
     state.copy(focusMs = emptyMap(), goal = "", goalDay = -1,
-        timer = if (state.timer.phase == Phase.FOCUS) state.timer.copy(creditedUntilMs = at.nowMs) else state.timer)
+        timer = if (state.timer.phase == Phase.FOCUS) state.timer.copy(creditedUntilMs = at.nowMs,
+        creditedDay = at.day, nextMidnightMs = at.nextMidnightMs) else state.timer)
 }
