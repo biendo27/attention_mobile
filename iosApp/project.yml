@@ -60,7 +60,7 @@ targets:
     sources: [Monitor, Core, ScreenTime]
   ShieldAction:
     templates: [Extension]
-    sources: [ShieldAction]
+    sources: [ShieldAction, Core]
   ShieldConfiguration:
     templates: [Extension]
     sources: [ShieldConfiguration, Core]

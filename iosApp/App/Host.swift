@@ -77,6 +77,16 @@ final class Host: ObservableObject, IosHost {
         initialized = true
         refreshNotifications()
         synchronize()
+        do {
+            if let data = try Vault.load("request-pass"), !data.isEmpty {
+                try Vault.save(Data(), as: "request-pass")
+                if let time = Int64(String(decoding: data, as: UTF8.self)),
+                   (0..<120_000).contains(Date().milliseconds - time),
+                   state.protection, permission(key: "PROTECTION") == "GRANTED" {
+                    panel = .pass
+                }
+            }
+        } catch { storageFailed() }
     }
 
     func synchronize() {
@@ -192,7 +202,7 @@ final class Host: ObservableObject, IosHost {
         center.removeAllDeliveredNotifications()
         center.removeAllPendingNotificationRequests()
         do {
-            for key in ["budget-limit", "budget-warn"] { try Vault.save(Data(), as: key) }
+            for key in ["budget-limit", "budget-warn", "request-pass"] { try Vault.save(Data(), as: key) }
         } catch { storageFailed() }
         WidgetCenter.shared.reloadAllTimelines()
     }
