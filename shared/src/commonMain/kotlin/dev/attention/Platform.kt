@@ -37,6 +37,7 @@ enum class Decision { ALLOW, BLOCK, PROMPT }
     val passes: Map<String, Long> = emptyMap(), // app id -> exclusive expiry in ms
     val usage: Boolean = false,
     val budgetMinutes: Int = 60,
+    val warnedDay: Int = -1,
     val alertedDay: Int = -1,
 )
 
@@ -56,6 +57,7 @@ interface AttentionPlatform {
     fun status(access: Access): Grant
     fun request(access: Access)
     fun applications(): List<AppChoice> = emptyList()
+    fun requestPass() {} // choose an opaque iOS app for emergency access
     fun pick(group: Group) {} // opaque iOS selection
     fun selectedCount(group: Group): Int = read().apps[group].orEmpty().size
     /** Selected apps' aggregate minutes by local day. Omit unavailable days. */
