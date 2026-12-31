@@ -4,7 +4,7 @@ on:
     branches: [develop, main, 'release/**']
     types: [opened, reopened, synchronize, edited, ready_for_review]
   push:
-    branches: [develop, main, 'release/**']
+    branches: [develop, main, 'release/**', 'feature/**']
   workflow_dispatch:
 
 permissions:
