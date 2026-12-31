@@ -4,7 +4,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /** Local calendar day counted from 1970-01-01. Minute in 0..1439. */
-data class Moment(val nowMs: Long, val day: Int, val minute: Int, val midnightMs: Long)
+data class Moment(val nowMs: Long, val day: Int, val minute: Int, val midnightMs: Long,
+                  val nextMidnightMs: Long = midnightMs + 86_400_000L)
 enum class Access { PROTECTION, USAGE, NOTIFICATIONS }
 enum class Grant { UNKNOWN, DENIED, GRANTED, UNAVAILABLE }
 enum class Group { PROMPT, BLOCK, ALLOW, BUDGET }
@@ -19,11 +20,14 @@ enum class Decision { ALLOW, BLOCK, PROMPT }
     val pausedMs: Long = 0, // remaining duration, zero when running
     val durationMs: Long = 0,
     val creditedUntilMs: Long = 0,
+    val creditedDay: Int = -1,
+    val nextMidnightMs: Long = 0,
 )
 @Serializable data class Schedule(val start: Int, val end: Int) // daily, end exclusive
 @Serializable data class AttentionState(
     val language: String = "vi",
     val goal: String = "",
+    val goalDone: Boolean = false,
     val goalDay: Int = -1,
     val hideGoal: Boolean = true,
     val focusMinutes: Int = 25,
