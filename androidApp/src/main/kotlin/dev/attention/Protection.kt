@@ -8,14 +8,22 @@ import android.content.SharedPreferences
 import android.graphics.PixelFormat
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.os.PowerManager
 import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 class Protection : AccessibilityService(), SharedPreferences.OnSharedPreferenceChangeListener {
+    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private var nextBudgetCheck = 0L
     private val handler = Handler(Looper.getMainLooper())
     private val manager by lazy { getSystemService(WindowManager::class.java) }
     private var selected = emptySet<String>()
@@ -44,8 +52,8 @@ class Protection : AccessibilityService(), SharedPreferences.OnSharedPreferenceC
         serviceInfo = serviceInfo.apply {
             // An empty package list means every app. Subscribe only to ourselves when disabled.
             packageNames = selected.ifEmpty { setOf(packageName) }.toTypedArray()
-            eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
-            flags = AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+            eventTypes = if (selected.isEmpty()) 0 else AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+            flags = if (selected.isEmpty()) 0 else AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
             if (state.nativeFilter && selected.any { it in supported }) {
                 eventTypes = eventTypes or AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
                 flags = flags or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
@@ -85,6 +93,11 @@ class Protection : AccessibilityService(), SharedPreferences.OnSharedPreferenceC
         }
         val at = now()
         val state = state().tick(at)
+        if (state.usage && app in state.apps[Group.BUDGET].orEmpty() &&
+            SystemClock.elapsedRealtime() >= nextBudgetCheck) {
+            nextBudgetCheck = SystemClock.elapsedRealtime() + 30_000
+            scope.launch { checkBudget() }
+        }
         val decision = state.decision(app, at, true)
         val filter = decision != Decision.BLOCK && state.nativeFilter && app in supported &&
             app in state.protectedIds() && app !in state.passes && isFeed(app)
@@ -154,7 +167,13 @@ class Protection : AccessibilityService(), SharedPreferences.OnSharedPreferenceC
     }
 
     private fun hide() {
-        overlay?.let { if (it.isAttachedToWindow) manager.removeViewImmediate(it) }
+        overlay?.let {
+            try {
+                manager.removeViewImmediate(it)
+            } catch (_: IllegalArgumentException) {
+                // Android already removed the service's window during unbind.
+            }
+        }
         overlay = null
         shown = Decision.ALLOW
         filtered = false
@@ -183,6 +202,7 @@ class Protection : AccessibilityService(), SharedPreferences.OnSharedPreferenceC
 
     override fun onDestroy() {
         disconnect()
+        scope.cancel()
         super.onDestroy()
     }
 }

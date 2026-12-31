@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -28,6 +29,7 @@ class MainActivity : ComponentActivity(), AttentionPlatform {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        protectPreview(read())
         setContent { AttentionApp(this@MainActivity) }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -47,11 +49,19 @@ class MainActivity : ComponentActivity(), AttentionPlatform {
     override val isIos = false
     override fun moment() = now()
     override fun read() = state()
-    override fun update(change: (AttentionState) -> AttentionState) = this.change(transform = change)
+    override fun update(change: (AttentionState) -> AttentionState) =
+        this.change(transform = change).also(::protectPreview)
+
+    private fun protectPreview(state: AttentionState) {
+        if (state.hideGoal) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }
+
     override fun applications() = launcherChoices()
     override suspend fun usageMinutes() = withContext(Dispatchers.IO) { report(7) }
     override fun deleteHistory() {
         change(resetHistory = true) { it.clearHistory(now()) }
+        clearViewerData()
         getSystemService(NotificationManager::class.java).cancelAll()
     }
 
