@@ -46,6 +46,7 @@ internal class Screen(val host: AttentionPlatform) {
     var counts by mutableStateOf(emptyMap<Group, Int>())
         private set
     fun t(vi: String, en: String) = if (data.language == "vi") vi else en
+    fun selected(group: Group) = if (host.isIos) counts[group] ?: 0 else data.apps[group].orEmpty().size
     fun change(edit: AttentionState.(Moment) -> AttentionState) {
         val at = host.moment()
         now = at

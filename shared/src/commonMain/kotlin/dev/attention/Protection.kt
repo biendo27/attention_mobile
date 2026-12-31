@@ -61,7 +61,7 @@ private fun Screen.name(group: Group) = when (group) {
 @Composable
 internal fun Screen.GroupButton(group: Group) {
     var choosing by remember { mutableStateOf(false) }
-    val count = if (host.isIos) counts[group] ?: 0 else data.apps[group].orEmpty().size
+    val count = selected(group)
     OutlinedButton({
         if (host.isIos) host.pick(group) else choosing = true
     }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
@@ -175,9 +175,14 @@ internal fun Screen.Protection() {
                 })
             }
         }
-        if (!host.isIos) Toggle(t("Lọc ứng dụng gốc · thử nghiệm", "Native app filter · experimental"),
-            data.nativeFilter) { on ->
-            if (on) disclose = true else change { copy(nativeFilter = false) }
+        if (!host.isIos) {
+            Toggle(t("Lọc ứng dụng gốc · thử nghiệm", "Native app filter · experimental"),
+                data.nativeFilter) { on ->
+                if (on) disclose = true else change { copy(nativeFilter = false) }
+            }
+            if (data.nativeFilter) Note(t(
+                "Thêm YouTube, Facebook hoặc Instagram vào nhóm nhắc hoặc chặn để lọc bảng tin và video ngắn được nhận diện.",
+                "Add YouTube, Facebook or Instagram to prompts or blocks to filter recognized feeds and short videos."))
         }
     }
     if (pass) AppPicker(null) { pass = false }
@@ -195,8 +200,8 @@ internal fun Screen.Protection() {
         }
     }
     if (disclose) AlertDialog({ disclose = false }, title = { Text(t("Bật lọc thử nghiệm?", "Enable experimental filtering?")) },
-        text = { Text(t("Khi bảo vệ bật, dịch vụ trợ năng đọc cấu trúc giao diện trong ứng dụng được hỗ trợ để nhận biết và rời màn hình gây xao nhãng. Có thể nhận diện sai. Không lưu hoặc gửi nội dung.",
-            "With protection on, Accessibility reads the interface structure in supported apps to detect and leave distracting screens. It can misidentify screens. Content is never saved or sent.")) },
+        text = { Text(t("Khi bảo vệ bật, dịch vụ trợ năng đọc cấu trúc giao diện trong ứng dụng được hỗ trợ để nhận biết và che màn hình gây xao nhãng. Có thể nhận diện sai. Không lưu hoặc gửi nội dung.",
+            "With protection on, Accessibility reads the interface structure in supported apps to detect and cover distracting screens. It can misidentify screens. Content is never saved or sent.")) },
         confirmButton = { TextButton({ change { copy(nativeFilter = true) }; disclose = false }) { Text(t("Đồng ý", "Agree")) } },
         dismissButton = { TextButton({ disclose = false }) { Text(t("Hủy", "Cancel")) } })
 }
