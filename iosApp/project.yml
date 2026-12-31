@@ -1,0 +1,100 @@
+name: Attention
+options:
+  deploymentTarget:
+    iOS: "16.0"
+  bundleIdPrefix: dev.attention
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SUPPORTS_MACCATALYST: NO
+    GENERATE_INFOPLIST_FILE: YES
+    CODE_SIGN_STYLE: Automatic
+targetTemplates:
+  Extension:
+    platform: iOS
+    type: app-extension
+    settings:
+      base:
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+        PRODUCT_BUNDLE_IDENTIFIER: dev.attention.app.${target_name}
+        PRODUCT_MODULE_NAME: Attention${target_name}
+        CODE_SIGN_ENTITLEMENTS: screen-time.entitlements
+        INFOPLIST_FILE: ${target_name}/Info.plist
+targets:
+  Attention:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - Core
+      - ScreenTime
+      - path: ../filters/attention.js
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.attention.app
+        CODE_SIGN_ENTITLEMENTS: screen-time.entitlements
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        INFOPLIST_FILE: App/Info.plist
+        FRAMEWORK_SEARCH_PATHS: "$(inherited) $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
+        OTHER_LDFLAGS: "$(inherited) -framework Shared"
+    preBuildScripts:
+      - name: Build shared Kotlin framework
+        basedOnDependencyAnalysis: false
+        script: |
+          set -eu
+          cd "$SRCROOT/.."
+          ./gradlew :shared:embedAndSignAppleFrameworkForXcode
+    dependencies:
+      - target: Monitor
+      - target: ShieldAction
+      - target: ShieldConfiguration
+      - target: Report
+      - target: Widget
+  Monitor:
+    templates: [Extension]
+    sources: [Monitor, Core, ScreenTime]
+  ShieldAction:
+    templates: [Extension]
+    sources: [ShieldAction]
+  ShieldConfiguration:
+    templates: [Extension]
+    sources: [ShieldConfiguration, Core]
+  Report:
+    type: extensionkit-extension
+    templates: [Extension]
+    sources: [Report]
+  Widget:
+    templates: [Extension]
+    sources: [Widget, Core]
+    settings:
+      base:
+        CODE_SIGN_ENTITLEMENTS: widget.entitlements
+  AttentionTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: Attention
+    settings:
+      base:
+        FRAMEWORK_SEARCH_PATHS: "$(inherited) $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
+  AttentionUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: Attention
+schemes:
+  Attention:
+    build:
+      targets:
+        Attention: all
+    test:
+      targets:
+        - AttentionTests
+        - AttentionUITests
