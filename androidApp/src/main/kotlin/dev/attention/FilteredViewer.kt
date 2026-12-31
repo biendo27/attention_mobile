@@ -3,6 +3,8 @@ package dev.attention
 import android.annotation.SuppressLint
 import android.os.Bundle
 import android.view.ViewGroup
+import android.webkit.CookieManager
+import android.webkit.WebStorage
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -29,6 +31,12 @@ internal fun Viewer.allows(url: String): Boolean = runCatching {
     parsed.scheme == "https" && parsed.rawAuthority == parsed.host && "https://" + parsed.host in origins()
 }.getOrDefault(false)
 
+internal fun clearViewerData() {
+    if (WebView.getCurrentWebViewPackage() == null) return
+    CookieManager.getInstance().removeAllCookies(null)
+    WebStorage.getInstance().deleteAllData()
+}
+
 class FilteredViewer : ComponentActivity() {
     private var browser: WebView? = null
 
@@ -38,10 +46,16 @@ class FilteredViewer : ComponentActivity() {
         val viewer = Viewer.entries.firstOrNull { it.name == intent.getStringExtra("viewer") }
             ?: return finish()
         val state = state()
+        if (WebView.getCurrentWebViewPackage() == null) {
+            Toast.makeText(this, state.say("Android System WebView is unavailable.",
+                "Không có Android System WebView."), Toast.LENGTH_LONG).show()
+            return finish()
+        }
         val script = assets.open("attention.js").bufferedReader().use { it.readText() }
         val origins = viewer.origins().joinToString(",") { "'$it'" }
         val web = WebView(this)
         browser = web
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web, false)
         web.settings.apply {
             javaScriptEnabled = true
             allowFileAccess = false
@@ -96,6 +110,7 @@ class FilteredViewer : ComponentActivity() {
             it.clearHistory()
             it.clearCache(true)
             it.destroy()
+            clearViewerData()
         }
         browser = null
         super.onDestroy()

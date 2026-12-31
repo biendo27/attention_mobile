@@ -1,6 +1,7 @@
 package dev.attention
 
 import android.app.AppOpsManager
+import android.app.Application
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
@@ -9,6 +10,16 @@ import android.os.Process
 import android.view.accessibility.AccessibilityManager
 import android.accessibilityservice.AccessibilityServiceInfo
 import java.time.ZonedDateTime
+
+class AttentionApplication : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        // Observe revocation while Settings is in front, before a later grant can reuse the cutoff.
+        getSystemService(AppOpsManager::class.java).startWatchingMode(
+            AppOpsManager.OPSTR_GET_USAGE_STATS, packageName
+        ) { _, _ -> refresh(change()) }
+    }
+}
 
 internal fun now(time: ZonedDateTime = ZonedDateTime.now()): Moment {
     val date = time.toLocalDate()
