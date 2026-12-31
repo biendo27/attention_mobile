@@ -16,7 +16,7 @@ struct AttentionApplication: App {
                 .onAppear { host.activate() }
                 .onChange(of: phase) { if $0 == .active { host.activate() } }
                 .onReceive(AuthorizationCenter.shared.$authorizationStatus.receive(on: DispatchQueue.main)) { status in
-                    if status != .approved { host.panel = nil }
+                    if !Shields.permits(status) { host.panel = nil }
                     host.synchronize()
                 }
                 .onOpenURL { url in

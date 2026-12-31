@@ -7,9 +7,10 @@ enum Scheduler {
     private static var currentBudget: Set<ApplicationToken>?
 
     static func stop() {
+        do { try Shields.reconcile(setMonitoring: false) }
+        catch { Shields.store.clearAllSettings() }
         center.stopMonitoring()
         currentBudget = nil
-        Shields.store.clearAllSettings()
     }
 
     static func synchronize(_ state: Snapshot, _ selections: Selections) throws {
@@ -58,7 +59,7 @@ enum Scheduler {
                 try center.startMonitoring(name, during: schedule, events: name == budget ? events : [:])
             }
             currentBudget = tokens
-            try Shields.reconcile()
+            try Shields.reconcile(setMonitoring: state.protection || !wanted.isEmpty)
         } catch {
             stop()
             throw error
