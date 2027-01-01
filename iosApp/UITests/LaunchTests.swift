@@ -2,17 +2,41 @@ import XCTest
 
 final class LaunchTests: XCTestCase {
     func testHomeAndProtection() {
+        continueAfterFailure = false
         let app = XCUIApplication()
         app.launch()
-        let tabs = app.descendants(matching: .any)
-        let protection = tabs.matching(NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@",
-                                                    "Bảo vệ", "Protect")).firstMatch
-        XCTAssertTrue(protection.waitForExistence(timeout: 30))
+        let nodes = app.descendants(matching: .any)
+        func item(_ vi: String, _ en: String) -> XCUIElement {
+            let query = NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@", vi, en)
+            return nodes.matching(query).firstMatch
+        }
+        func tap(_ vi: String, _ en: String) {
+            let control = item(vi, en)
+            XCTAssertTrue(control.waitForExistence(timeout: 12), "Missing \(en)")
+            control.tap()
+        }
+
+        XCTAssertTrue(item("Bảo vệ", "Protect").waitForExistence(timeout: 30))
         capture("Today")
-        protection.tap()
-        let status = tabs.matching(NSPredicate(format: "label CONTAINS %@", "Screen Time")).firstMatch
-        XCTAssertTrue(status.waitForExistence(timeout: 10))
+        tap("Bắt đầu tập trung", "Start focus")
+        XCTAssertTrue(item("Tạm dừng", "Pause").waitForExistence(timeout: 10))
+        capture("Focus")
+        tap("Tạm dừng", "Pause")
+        tap("Tiếp tục", "Resume")
+        tap("Dừng", "Stop")
+        tap("Kết thúc", "End now")
+        XCTAssertTrue(item("Bắt đầu tập trung", "Start focus").waitForExistence(timeout: 10))
+
+        tap("Bảo vệ", "Protect")
+        XCTAssertTrue(item("Screen Time", "Screen Time").waitForExistence(timeout: 10))
         capture("Protection")
+        tap("Báo cáo", "Insights")
+        tap("7 ngày qua", "Last 7 days")
+        XCTAssertTrue(item("Thời gian tập trung", "Focus time").waitForExistence(timeout: 10))
+        capture("Week")
+        tap("Cài đặt", "Settings")
+        XCTAssertTrue(item("Giao diện", "Appearance").waitForExistence(timeout: 10))
+        capture("Settings")
     }
 
     private func capture(_ name: String) {

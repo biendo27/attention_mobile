@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Run on a fresh AVD so tests never read or modify a connected user's app.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+: "${ANDROID_HOME:?Set ANDROID_HOME before running UI tests}"
+export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+export ANDROID_SERIAL=emulator-5580
+image='system-images;android-36;default;x86_64'
+results="$PWD/androidApp/build/reports/device"
+mkdir -p "$results"
+if grep -q "^${ANDROID_SERIAL}[[:space:]]" <<<"$(adb devices)"; then
+    echo "Emulator port 5580 is already in use" >&2
+    exit 1
+fi
+if [[ ! -d "$ANDROID_HOME/system-images/android-36/default/x86_64" ]]; then
+    sdkmanager "$image"
+fi
+ANDROID_AVD_HOME=$(mktemp -d)
+export ANDROID_AVD_HOME
+emulator_pid=
+cleanup() {
+    if [[ -n "$emulator_pid" ]]; then
+        kill -TERM "$emulator_pid" 2>/dev/null || true
+        wait "$emulator_pid" || true
+    fi
+    rm -rf -- "$ANDROID_AVD_HOME"
+}
+trap cleanup EXIT
+echo no | avdmanager create avd --name attention-test --package "$image" --device pixel_7 --path "$ANDROID_AVD_HOME/attention-test.avd"
+emulator -avd attention-test -port 5580 -no-snapshot -no-window -no-audio -no-boot-anim \
+    -no-metrics -gpu swangle -feature -Vulkan -cores 2 >"$results/emulator.log" 2>&1 &
+emulator_pid=$!
+for _ in {1..150}; do
+    if ! kill -0 "$emulator_pid" 2>/dev/null; then
+        tail -40 "$results/emulator.log"
+        exit 1
+    fi
+    if [[ "$(timeout 5 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; then break; fi
+    sleep 2
+done
+[[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]
+adb emu avd name | tr -d '\r' | grep -x attention-test
+adb shell wm dismiss-keyguard
+adb shell settings put system screen_off_timeout 1800000
+adb install -t androidApp/build/outputs/apk/debug/androidApp-debug.apk
+adb install -t androidApp/build/outputs/apk/androidTest/debug/androidApp-debug-androidTest.apk
+run_suite() {
+    local log="$results/$1.log"
+    timeout 180 adb shell am instrument -w dev.attention.test/androidx.test.runner.AndroidJUnitRunner | tee "$log"
+    grep -q 'OK ([1-9][0-9]* tests)' "$log"
+}
+run_suite standard
+adb shell wm size 720x1280
+adb shell wm density 320
+adb shell settings put system font_scale 1.4
+run_suite compact
