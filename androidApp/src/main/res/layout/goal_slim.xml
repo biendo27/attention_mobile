@@ -1,0 +1,19 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="horizontal" android:background="@drawable/widget_paper"
+    android:gravity="center_vertical" android:padding="4dp" android:baselineAligned="false">
+    <TextView android:id="@+id/priority" android:layout_width="0dp" android:layout_weight="1.5"
+        android:layout_height="match_parent" android:paddingHorizontal="8dp"
+        android:drawableStart="@drawable/brand" android:drawablePadding="7dp"
+        android:gravity="center_vertical" android:fontFamily="sans-serif-medium"
+        android:text="@string/widget_priority" android:ellipsize="end" android:maxLines="2"
+        android:autoSizeTextType="uniform" android:autoSizeMinTextSize="11sp"
+        android:autoSizeMaxTextSize="15sp" android:textColor="#152F2B" />
+    <TextView android:id="@+id/focus" android:layout_width="0dp" android:layout_weight="1"
+        android:layout_height="match_parent" android:gravity="center_vertical" android:paddingHorizontal="8dp"
+        android:background="@drawable/widget_ink" android:drawableStart="@drawable/widget_play" android:drawablePadding="6dp"
+        android:text="@string/widget_action" android:autoSizeTextType="uniform"
+        android:autoSizeMinTextSize="10sp" android:autoSizeMaxTextSize="14sp" android:maxLines="2"
+        android:textColor="#FFFAEF" android:fontFamily="sans-serif-medium" />
+</LinearLayout>

@@ -1,0 +1,11 @@
+{
+  "name": "attention-viewer-checks",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test viewer.test.js"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.1"
+  }
+}

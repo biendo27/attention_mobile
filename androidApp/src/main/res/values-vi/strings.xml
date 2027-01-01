@@ -1,0 +1,6 @@
+<resources>
+    <string name="protection_description">Attention nhận biết ứng dụng đã chọn để nhắc nhở hoặc chặn tạm thời. Bộ lọc tùy chọn kiểm tra mã thành phần giao diện. Không lưu nội dung màn hình. Bạn có thể tắt dịch vụ trong Trợ năng bất kỳ lúc nào.</string>
+    <string name="widget_label">Ưu tiên hôm nay và đồng hồ tập trung</string>
+    <string name="widget_priority">Ưu tiên hôm nay</string>
+    <string name="widget_action">Tập trung</string>
+</resources>

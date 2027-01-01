@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -eu
+cd "$(dirname "$0")"
+title='feat(focus): add pause control'
+./gitflow feature/focus-timer develop "$title"
+./gitflow release/1.0.0 main 'chore: release 1.0.0'
+./gitflow hotfix/1.0.1 main 'fix(timer): restore time'
+./gitflow fix/timer release/1.0.0 "$title"
+./gitflow main develop 'chore: back merge'
+reject() {
+    if ./gitflow "$@" 2>/dev/null; then echo "Accepted invalid change $*" >&2; exit 1; fi
+}
+reject feature/focus main "$title"
+reject feature/focus release/1.0.0 "$title"
+reject hotfix/not-a-version main "$title"
+reject release/1.0.0 develop "$title"
+reject feature/focus develop 'no prefix'

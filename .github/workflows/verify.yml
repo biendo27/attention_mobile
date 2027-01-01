@@ -1,0 +1,95 @@
+name: Verify Attention
+on:
+  pull_request:
+    branches: [develop, main, 'release/**']
+    types: [opened, reopened, synchronize, ready_for_review]
+  push:
+    branches: [develop, main, 'release/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: verify-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  policy:
+    name: Gitflow
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: ./scripts/test-gitflow
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - run: npm ci --prefix tests --ignore-scripts && npm test --prefix tests
+      - if: github.event_name == 'pull_request'
+        env:
+          CHANGE_TITLE: ${{ github.event.pull_request.title }}
+        run: ./scripts/gitflow "$GITHUB_HEAD_REF" "$GITHUB_BASE_REF" "$CHANGE_TITLE"
+
+  android:
+    name: Android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+      - run: make doctor
+      - run: make ci
+      - name: Check interaction and layout on a disposable Android emulator
+        run: |
+          if [[ ! -w /dev/kvm ]]; then sudo setfacl -m "u:$(id -un):rw" /dev/kvm; fi
+          ./scripts/android-ui-test
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: android-debug
+          path: |
+            androidApp/build/outputs/apk/debug/*.apk
+            androidApp/build/reports/
+            shared/build/reports/tests/
+          retention-days: 7
+
+  ios:
+    name: iOS Simulator
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+      - run: command -v xcodegen || brew install xcodegen
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.konan/dependencies
+          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
+      - name: Link shared framework for Apple silicon
+        run: ./gradlew :shared:linkDebugFrameworkIosSimulatorArm64
+      - name: Build native targets and run XCTest
+        run: ./scripts/ios-test
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ios-simulator
+          path: |
+            build/ios/*.xcresult
+            build/ios/*.png
+          retention-days: 7

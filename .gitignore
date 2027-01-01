@@ -27,3 +27,6 @@ xcuserdata/
 *.pem
 .env
 .env.*
+
+iosApp/Attention.xcodeproj/
+node_modules/

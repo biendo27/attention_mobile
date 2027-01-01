@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+if [[ -z ${JAVA_HOME:-} && -x /snap/android-studio/current/jbr/bin/java ]]; then
+    export JAVA_HOME=/snap/android-studio/current/jbr
+fi
+
+doctor() {
+    "${JAVA_HOME:+$JAVA_HOME/bin/}java" -version
+    : "${ANDROID_HOME:?Set ANDROID_HOME to your Android SDK directory}"
+    local sdk
+    sdk=$(awk -F'"' '/^compileSdk = / {print $2}' gradle/libs.versions.toml)
+    if [[ ! -f "$ANDROID_HOME/platforms/android-$sdk/android.jar" ]]; then
+        echo "Install platforms;android-$sdk in Android Studio SDK Manager" >&2
+        exit 1
+    fi
+    echo "Android SDK $sdk found in $ANDROID_HOME"
+    "$ANDROID_HOME/platform-tools/adb" version
+}
+
+tests=(:shared:testAndroidHostTest :androidApp:testDebugUnitTest)
+case "${1:-}" in
+    doctor) doctor ;;
+    setup) doctor; ./gradlew help ;;
+    test) ./gradlew "${tests[@]}" ;;
+    android) ./gradlew :androidApp:assembleDebug ;;
+    run)
+        ./gradlew :androidApp:assembleDebug
+        adb="$ANDROID_HOME/platform-tools/adb"
+        "$adb" install -r androidApp/build/outputs/apk/debug/androidApp-debug.apk
+        "$adb" shell am start -W -n dev.attention/.MainActivity
+        ;;
+    ci) ./gradlew --no-daemon "${tests[@]}" :androidApp:lintDebug :androidApp:assembleDebug :androidApp:assembleDebugAndroidTest ;;
+    *) echo "See make help" >&2; exit 2 ;;
+esac
