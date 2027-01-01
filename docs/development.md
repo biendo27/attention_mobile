@@ -22,12 +22,13 @@ Set Android Studio's Gradle JDK to the same runtime. The Gradle wrapper resolves
 - `make test` runs shared policy and Android host tests.
 - `make android` writes `androidApp/build/outputs/apk/debug/androidApp-debug.apk`.
 - `make run` builds, installs and opens the debug app. With more than one device, set `ANDROID_SERIAL` to the chosen ID from `adb devices`.
-- `make ci` runs both host test suites, lint and a debug APK build. Inspect `androidApp/build/reports` and `shared/build/reports/tests`.
+- `make ci` runs both host test suites and lint, then builds the debug and instrumentation APKs. Inspect `androidApp/build/reports` and `shared/build/reports/tests`.
+- On a Linux x86-64 machine with KVM access, use `./scripts/android-ui-test` after `make ci`. It creates a disposable API 36 AVD on port 5580, installs both APKs, runs real interaction tests on a standard phone and a compact phone with larger text, and removes the AVD on exit. Install the SDK command-line tools and emulator first. The script uses the default x86-64 system image and downloads it if missing.
 - Run `npm ci --prefix tests --ignore-scripts` and `npm test --prefix tests` with Node 24 and Chrome. Set `CHROME_BIN` when Chrome is outside `/usr/bin/google-chrome`. Chromium exercises the real [viewer script](../filters/attention.js) against controlled documents and history changes. Test current site layouts separately.
 
 ## iPhone
 
-Use an Apple silicon Mac with Xcode, an iPhone Simulator runtime, XcodeGen and JDK 25. Run `./scripts/ios-test` from the repository root. Set `SIMULATOR_UDID` to override automatic simulator selection. The script generates the project, runs the Attention scheme, and writes test bundles to `build/ios`.
+Use an Apple silicon Mac with Xcode, an iPhone Simulator runtime, XcodeGen and JDK 25. Run `./scripts/ios-test` from the repository root. Set `SIMULATOR_UDID` to override automatic simulator selection. Use a fresh simulator for the UI test, which starts and ends a focus session. The script generates the project, runs the Attention scheme, and writes test bundles to `build/ios`.
 
 For interactive development, run `xcodegen generate --spec iosApp/project.yml`, then open `iosApp/Attention.xcodeproj`. Edit [the project specification](../iosApp/project.yml) and regenerate after changes. Xcode's build phase creates the static Shared framework. The simulator can run the Compose UI without Screen Time. It cannot verify device enforcement.
 
@@ -44,6 +45,12 @@ For a signed device build, configure an Apple development team, provision the ap
 | iPhone background behavior | [Shared snapshot](../iosApp/Core/Vault.swift), [Screen Time selection and enforcement](../iosApp/ScreenTime), [monitor](../iosApp/Monitor), [report](../iosApp/Report) and [widget](../iosApp/Widget) |
 
 The Android app serializes updates to one private preferences snapshot. On iPhone, the app atomically replaces a JSON snapshot in the shared App Group. Lightweight extensions read native projections without loading Compose. Update Swift policy tests alongside shared rule changes, especially for time boundaries, default values, consent and precedence.
+
+## Visual resources
+
+The shared [Compose resources](../shared/src/commonMain/composeResources) bundle day and night lake illustrations, [Inter](https://github.com/rsms/inter/releases/tag/v4.1) and [Newsreader](https://github.com/google/fonts/tree/main/ofl/newsreader). The [icons](../shared/src/commonMain/kotlin/dev/attention/Glyph.kt) use [Lucide](https://lucide.dev/) outlines and Attention’s existing mark. The font and icon licenses ship in [files](../shared/src/commonMain/composeResources/files). No fonts or images are fetched when a screen opens.
+
+Keep the Android [native resource loader](../androidApp/src/main/kotlin/dev/attention/NativeStyle.kt) and Swift [extension colors](../iosApp/Brand/LakeColors.swift) aligned with the shared theme. The iPhone and Android home widgets and restriction screens run outside the Compose activity.
 
 ## Gitflow
 

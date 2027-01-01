@@ -4,8 +4,8 @@ Use a test phone and a disposable goal. Record the device model, OS, app version
 
 ## Both platforms
 
-- [ ] Start without permissions or network access. Save a goal, complete it, edit it again, switch languages and restart the app. Check large text, small screens, screen reader labels and the keyboard.
-- [ ] Add the home widget. Confirm private mode hides the goal. Disable it with a disposable goal, start once, reopen and pause. Resume after a reboot. Check automatic break, stop, local midnight, time zone changes and a schedule spanning midnight.
+- [ ] Start without permissions or network access. Save a goal, complete it, edit it again, switch languages and restart the app. Check light, dark and system appearance with large text, a narrow phone, rotation, screen reader labels and the keyboard. Check the sun drag and the tap and stepper alternative. Confirm Start, Pause and Stop stay above the tabs.
+- [ ] Add the home widget. Confirm private mode hides the goal. Disable it with a disposable goal, start once, reopen and pause. Resume after a reboot. Test both compact and expanded widget sizes. Check automatic break, stop confirmation, local midnight, time zone changes and editing an overnight schedule with the wheels and the keyboard.
 - [ ] Open a selected app from the launcher, a notification and a link. Check prompt only, then add an overlapping active block. Verify one intervention. Check always allow, one 15-minute pass, expiry while in the app, manual revocation and the end of a session while a schedule still applies.
 - [ ] Select budget apps, grant usage and notifications separately, then test 80% and 100% reminders. Check delayed delivery, no duplicate alerts, the day boundary and seven-day totals. Distinguish missing activity from a measured zero.
 - [ ] With private mode on, open the system app switcher from Today and the goal editor. Check for exposed text. Revoke each permission, restore it and check status. Delete history during an active session. Verify the goal and recorded focus totals clear, and later focus time accumulates from the new boundary.
