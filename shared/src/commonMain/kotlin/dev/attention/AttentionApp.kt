@@ -66,7 +66,7 @@ fun AttentionApp(platform: AttentionPlatform) {
             val titles = listOf(t("Hôm nay", "Today"), t("Bảo vệ", "Protect"), t("Báo cáo", "Insights"))
             Column(Modifier.fillMaxSize().background(paints.paper)) {
                 Box(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(
-                    WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+                    WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
                 ), contentAlignment = Alignment.TopCenter) {
                     pages.SaveableStateProvider(tab) {
                         if (tab == 0) Today({ tab = 1 }, { tab = 2 }, { settings = true })
@@ -118,7 +118,7 @@ private fun Navigation(index: Int, titles: List<String>, choose: (Int) -> Unit) 
     val icons = listOf(Glyph.Timer, Glyph.ShieldCheck, Glyph.ChartNoAxesColumn)
     val bg = paints.forest
     Column(Modifier.fillMaxWidth().background(bg).windowInsetsPadding(
-        WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+        WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
     ), horizontalAlignment = Alignment.CenterHorizontally) {
         HorizontalDivider(color = Cream.copy(alpha = .095f), thickness = .7.dp)
         Row(Modifier.widthIn(max = MaxWidth).fillMaxWidth().selectableGroup().padding(horizontal = 12.dp)) {

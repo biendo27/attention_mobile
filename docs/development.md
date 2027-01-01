@@ -28,7 +28,7 @@ Set Android Studio's Gradle JDK to the same runtime. The Gradle wrapper resolves
 
 ## iPhone
 
-Use an Apple silicon Mac with Xcode, an iPhone Simulator runtime, XcodeGen and JDK 25. Run `./scripts/ios-test` from the repository root. Set `SIMULATOR_UDID` to override automatic simulator selection. Use a fresh simulator for the UI test, which starts and ends a focus session. The script generates the project, runs the Attention scheme, and writes test bundles to `build/ios`.
+Use an Apple silicon Mac with Xcode, an iPhone Simulator runtime, XcodeGen and JDK 25. Run `./scripts/ios-test` from the repository root. Set `SIMULATOR_UDID` to override automatic simulator selection. Use a fresh simulator for the UI test. It exercises a focus session, an overnight schedule draft, weekly insights and the dark theme. The script generates the project, runs the Attention scheme, and writes test bundles with screenshots to `build/ios`.
 
 For interactive development, run `xcodegen generate --spec iosApp/project.yml`, then open `iosApp/Attention.xcodeproj`. Edit [the project specification](../iosApp/project.yml) and regenerate after changes. Xcode's build phase creates the static Shared framework. The simulator can run the Compose UI without Screen Time. It cannot verify device enforcement.
 

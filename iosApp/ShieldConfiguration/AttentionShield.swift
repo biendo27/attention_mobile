@@ -5,7 +5,13 @@ import UIKit
 final class AttentionShield: ShieldConfigurationDataSource {
     override func configuration(shielding application: Application) -> ShieldConfiguration {
         let state = (try? Vault.snapshot()) ?? Snapshot()
-        let palette = LakeColors(state.appearance, systemDark: UITraitCollection.current.userInterfaceStyle == .dark)
+        // The extension may be asked to configure a shield before any view has traits.
+        let appearance = state.appearance
+        func shade(_ key: KeyPath<LakeColors, UIColor>) -> UIColor {
+            UIColor { traits in
+                LakeColors(appearance, systemDark: traits.userInterfaceStyle == .dark)[keyPath: key]
+            }
+        }
         let now = Date()
         let reason = application.token.flatMap { token -> Snapshot.ShieldReason? in
             guard Vault.monitoring, let selection = try? Selections.read(),
@@ -29,7 +35,7 @@ final class AttentionShield: ShieldConfigurationDataSource {
                                       "In Attention, choose Protect to request 15 minutes of access.")
         #if compiler(>=6.3)
         if #available(iOS 26.5, *) {
-            secondary = .init(text: state.text("Mở Attention", "Open Attention"), color: palette.ink)
+            secondary = .init(text: state.text("Mở Attention", "Open Attention"), color: shade(\.ink))
             instructions = state.text("Mở Attention để xin 15 phút truy cập.",
                                       "Open Attention to request 15 minutes of access.")
         }
@@ -40,12 +46,12 @@ final class AttentionShield: ShieldConfigurationDataSource {
 
         return ShieldConfiguration(
             backgroundBlurStyle: nil,
-            backgroundColor: palette.paper,
+            backgroundColor: shade(\.paper),
             icon: UIImage(named: "AttentionMark"),
-            title: .init(text: title, color: palette.ink),
-            subtitle: .init(text: instructions, color: palette.secondary),
-            primaryButtonLabel: .init(text: state.text("Quay lại", "Go back"), color: palette.paper),
-            primaryButtonBackgroundColor: palette.accent,
+            title: .init(text: title, color: shade(\.ink)),
+            subtitle: .init(text: instructions, color: shade(\.secondary)),
+            primaryButtonLabel: .init(text: state.text("Quay lại", "Go back"), color: shade(\.paper)),
+            primaryButtonBackgroundColor: shade(\.accent),
             secondaryButtonLabel: secondary)
     }
 }

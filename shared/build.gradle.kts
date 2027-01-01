@@ -26,6 +26,9 @@ kotlin {
     }
 
     sourceSets {
+        androidMain.dependencies {
+            implementation(libs.androidx.activity)
+        }
         commonMain.dependencies {
             implementation(libs.compose.resources)
             implementation(libs.compose.runtime)

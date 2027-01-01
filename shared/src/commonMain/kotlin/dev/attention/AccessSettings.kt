@@ -5,6 +5,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 
 internal fun Screen.accessName(key: Access) = when (key) {
@@ -14,7 +15,7 @@ internal fun Screen.accessName(key: Access) = when (key) {
 }
 
 @Composable
-internal fun Screen.Permission(key: Access) {
+internal fun Screen.Permission(key: Access, explain: ((Access) -> Unit)? = null) {
     var show by rememberSaveable { mutableStateOf(false) }
     val state = access[key]
     val icon = when (key) {
@@ -33,15 +34,21 @@ internal fun Screen.Permission(key: Access) {
         else -> t("Chưa cấp", "Not granted")
     }
     val canAsk = state == Grant.DENIED || state == Grant.UNKNOWN
-    Option(icon, accessName(key), label, action = if (canAsk) ({ show = true }) else null) {
+    val largeText = LocalDensity.current.fontScale > 1.35f
+    val actionText = if (state == Grant.DENIED) t("Thử lại", "Retry") else t("Cấp quyền", "Allow")
+    val detail = if (largeText && state == Grant.UNKNOWN) "$label · $actionText" else label
+    Option(icon, accessName(key), detail, action = if (canAsk) ({
+        if (explain != null) explain(key) else show = true
+    }) else null) {
         when {
             state == Grant.GRANTED -> Symbol(Glyph.CircleCheck, 21.dp, paints.accent)
-            canAsk -> Text(if (state == Grant.DENIED) t("Thử lại", "Retry") else t("Cấp quyền", "Allow"),
-                style = MaterialTheme.typography.titleSmall, color = paints.accent)
+            canAsk -> if (!largeText) Text(actionText, style = MaterialTheme.typography.titleSmall, color = paints.accent)
             else -> Symbol(Glyph.CircleExclamationPoint, 21.dp, paints.warning)
         }
     }
-    if (show) ExplainPermission(key) { show = false }
+    if (show) Sheet(accessName(key), { show = false }) {
+        ExplainPermission(key) { show = false }
+    }
 }
 
 @Composable
@@ -68,17 +75,42 @@ private fun Screen.ExplainPermission(key: Access, dismiss: () -> Unit) {
             t("Bộ lọc tùy chọn kiểm tra mã giao diện trên các màn hình đã chọn. Nội dung màn hình không được lưu hay gửi đi. Thu hồi quyền bất cứ lúc nào trong Cài đặt.",
                 "Optional filtering checks interface IDs on selected screens. No screen content is stored or sent. Revoke access anytime in Settings."))
     }
-    Sheet(accessName(key), dismiss) {
-        info.forEach { Text(it, style = MaterialTheme.typography.bodyLarge) }
-        Primary(t("Tiếp tục", "Continue"), { dismiss(); host.request(key) }, Modifier.fillMaxWidth(), Glyph.ArrowRight)
-        Primary(t("Để sau", "Not now"), dismiss, Modifier.fillMaxWidth(), fill = paints.quiet, ink = paints.ink)
-    }
+    info.forEach { Text(it, style = MaterialTheme.typography.bodyLarge) }
+    Primary(t("Tiếp tục", "Continue"), { dismiss(); host.request(key) }, Modifier.fillMaxWidth(), Glyph.ArrowRight)
+    Primary(t("Để sau", "Not now"), dismiss, Modifier.fillMaxWidth(), fill = paints.quiet, ink = paints.ink)
 }
 
 @Composable
 internal fun Screen.Settings(dismiss: () -> Unit) {
     var deleting by rememberSaveable { mutableStateOf(false) }
-    Sheet(t("Cài đặt", "Settings"), dismiss) {
+    var explaining by rememberSaveable { mutableStateOf<Access?>(null) }
+    val permission = explaining
+    val title = when {
+        deleting -> t("Xóa lịch sử?", "Delete history?")
+        permission != null -> accessName(permission)
+        else -> t("Cài đặt", "Settings")
+    }
+    fun back() {
+        deleting = false
+        explaining = null
+    }
+    Sheet(title, dismiss, back = if (deleting || permission != null) ::back else null) {
+        if (permission != null) {
+            ExplainPermission(permission, ::back)
+            return@Sheet
+        }
+        if (deleting) {
+            ConfirmActions(
+                t("Xóa mục tiêu và thời gian tập trung đã lưu. Phiên đang chạy và thống kê của hệ thống vẫn được giữ lại.",
+                    "Your goal and recorded focus time will be removed. The current timer and system records will stay."),
+                t("Xóa lịch sử", "Delete history"), ::back, destructive = true,
+            ) {
+                change { clearHistory(it) }
+                host.deleteHistory()
+                back()
+            }
+            return@Sheet
+        }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(t("Giao diện", "Appearance"), style = MaterialTheme.typography.titleMedium)
             Segments(listOf(t("Hệ thống", "System"), t("Sáng", "Light"), t("Tối", "Dark")), data.appearance.ordinal,
@@ -103,22 +135,15 @@ internal fun Screen.Settings(dismiss: () -> Unit) {
         Note(t("Mục tiêu và lịch sử tập trung ở trên máy. Chỉ trình xem web kết nối với các trang bạn mở.",
             "Goals and focus history stay on this device. The viewer connects to the sites you open."))
         Section(t("Quyền hệ thống", "System access")) {
-            Permission(Access.PROTECTION)
+            Permission(Access.PROTECTION) { explaining = it }
             if (!host.isIos) {
                 Rule()
-                Permission(Access.USAGE)
+                Permission(Access.USAGE) { explaining = it }
             }
             Rule()
-            Permission(Access.NOTIFICATIONS)
+            Permission(Access.NOTIFICATIONS) { explaining = it }
         }
         Note(t("Đồng hồ hoạt động không cần cấp quyền. Bạn có thể thu hồi quyền trong cài đặt hệ thống.",
             "The timer works without permissions. You can revoke access in system settings."))
-    }
-    if (deleting) Confirm(t("Xóa lịch sử?", "Delete history?"),
-        t("Xóa mục tiêu và thời gian tập trung đã lưu. Phiên đang chạy và thống kê của hệ thống vẫn được giữ lại.",
-            "Your goal and recorded focus time will be removed. The current timer and system records will stay."),
-        t("Xóa lịch sử", "Delete history"), { deleting = false }, destructive = true) {
-        change { clearHistory(it) }
-        host.deleteHistory()
     }
 }

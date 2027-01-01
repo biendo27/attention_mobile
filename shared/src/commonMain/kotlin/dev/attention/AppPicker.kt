@@ -9,6 +9,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -19,7 +21,10 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -66,13 +71,38 @@ internal fun Screen.AppPicker(group: Group?, dismiss: () -> Unit) {
             host.applications().sortedWith(compareBy({ it.id !in initial }, { it.label.lowercase() }))
         }
     }
-    Sheet(group?.let { groupName(it) } ?: t("Truy cập khẩn cấp", "Emergency access"), dismiss, scroll = false) {
+    val target = candidate
+    val title = when {
+        target != null -> t("Cho phép ${target.label}?", "Allow ${target.label}?")
+        group != null -> groupName(group)
+        else -> t("Truy cập khẩn cấp", "Emergency access")
+    }
+    val clear: () -> Unit = { candidate = null }
+    Sheet(title, dismiss, search = target == null, back = clear.takeIf { target != null }) {
+        if (target != null) {
+            ConfirmActions(
+                t("Bỏ qua chặn và lời nhắc trong 15 phút. Bạn có thể thu hồi sớm trong Bảo vệ.",
+                    "Skip blocks and prompts for 15 minutes. Revoke early in Protect."),
+                t("Cho phép 15 phút", "Allow for 15 minutes"), clear,
+            ) {
+                change { pass(target.id, it) }
+                dismiss()
+            }
+            return@Sheet
+        }
         val visible = remember(apps, query) {
             apps.orEmpty().filter { it.label.contains(query.trim(), true) || it.id.contains(query.trim(), true) }
         }
+        val focus = LocalFocusManager.current
+        val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
         OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), shape = SmallShape,
             label = { Text(t("Tìm ứng dụng", "Find app")) }, singleLine = true,
-            leadingIcon = { Symbol(Glyph.Search, 20.dp) },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+            leadingIcon = {
+                if (typing) ActionIcon(Glyph.ArrowLeft, t("Ẩn bàn phím", "Hide keyboard"), { focus.clearFocus() })
+                else Symbol(Glyph.Search, 20.dp)
+            },
             trailingIcon = if (query.isBlank()) null else {
                 { ActionIcon(Glyph.X, t("Xóa tìm kiếm", "Clear search"), { query = "" }, size = 18.dp) }
             })
@@ -99,8 +129,12 @@ internal fun Screen.AppPicker(group: Group?, dismiss: () -> Unit) {
                 val icon by produceState<ImageBitmap?>(null, app.id) {
                     value = withContext(Dispatchers.Default) { host.applicationIcon(app.id) }
                 }
-                val select = if (group == null) Modifier.clickable(role = Role.Button) { candidate = app }
+                val select = if (group == null) Modifier.clickable(role = Role.Button) {
+                    focus.clearFocus()
+                    candidate = app
+                }
                 else Modifier.toggleable(selected, role = Role.Checkbox) {
+                    focus.clearFocus()
                     chosen = if (selected) chosen - app.id else chosen + app.id
                 }
                 Row(select.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 16.dp, vertical = 10.dp),
@@ -119,20 +153,18 @@ internal fun Screen.AppPicker(group: Group?, dismiss: () -> Unit) {
                 }
             }
         }
+        if (typing) return@Sheet
         if (group == null) Note(t("Chọn một ứng dụng để bỏ qua nhắc và chặn trong 15 phút.",
             "Choose an app to bypass prompts and blocks for 15 minutes."))
-        else Primary(t("Lưu lựa chọn", "Save selection") + " (${chosen.size})", {
-            change { copy(apps = this.apps + (group to chosen.toSet())) }
-            dismiss()
-        }, Modifier.fillMaxWidth(), Glyph.Check)
-    }
-    candidate?.let { app ->
-        Confirm(t("Cho phép ${app.label}?", "Allow ${app.label}?"),
-            t("Bỏ qua chặn và lời nhắc trong 15 phút. Bạn có thể thu hồi sớm trong Bảo vệ.",
-                "Skip blocks and prompts for 15 minutes. Revoke early in Protect."),
-            t("Cho phép 15 phút", "Allow for 15 minutes"), { candidate = null }) {
-            change { pass(app.id, it) }
-            dismiss()
+        else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (chosen.isNotEmpty()) {
+                TextButton({ chosen = emptyList() }) { Text(t("Bỏ chọn", "Clear all")) }
+            }
+            Primary(t("Lưu", "Save") + " (${chosen.size})", {
+                change { copy(apps = this.apps + (group to chosen.toSet())) }
+                dismiss()
+            }, Modifier.weight(1f), Glyph.Check)
         }
     }
 }

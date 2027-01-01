@@ -15,6 +15,11 @@ final class LaunchTests: XCTestCase {
             XCTAssertTrue(control.waitForExistence(timeout: 12), "Missing \(en)")
             control.tap()
         }
+        func closeSheet() {
+            let close = nodes.matching(NSPredicate(format: "label == %@ OR label == %@", "Đóng", "Close")).firstMatch
+            XCTAssertTrue(close.waitForExistence(timeout: 10))
+            close.tap()
+        }
 
         XCTAssertTrue(item("Bảo vệ", "Protect").waitForExistence(timeout: 30))
         capture("Today")
@@ -30,6 +35,14 @@ final class LaunchTests: XCTestCase {
         tap("Bảo vệ", "Protect")
         XCTAssertTrue(item("Screen Time", "Screen Time").waitForExistence(timeout: 10))
         capture("Protection")
+        tap("Thêm khung giờ", "Add time window")
+        tap("Qua đêm", "Overnight")
+        tap("22:00", "22:00")
+        XCTAssertTrue(item("Chọn 22:00", "Set 22:00").waitForExistence(timeout: 10))
+        capture("Clock")
+        tap("Chọn 22:00", "Set 22:00")
+        XCTAssertTrue(item("07:00", "07:00").waitForExistence(timeout: 10))
+        closeSheet()
         tap("Báo cáo", "Insights")
         tap("7 ngày qua", "Last 7 days")
         XCTAssertTrue(item("Thời gian tập trung", "Focus time").waitForExistence(timeout: 10))
@@ -37,6 +50,14 @@ final class LaunchTests: XCTestCase {
         tap("Cài đặt", "Settings")
         XCTAssertTrue(item("Giao diện", "Appearance").waitForExistence(timeout: 10))
         capture("Settings")
+        tap("Tối", "Dark")
+        closeSheet()
+        tap("Bảo vệ", "Protect")
+        tap("Hôm nay", "Today")
+        XCTAssertTrue(item("Bắt đầu tập trung", "Start focus").waitForExistence(timeout: 10))
+        capture("Night")
+        tap("Cài đặt", "Settings")
+        tap("Hệ thống", "System")
     }
 
     private func capture(_ name: String) {

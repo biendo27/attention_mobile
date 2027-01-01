@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -112,7 +113,7 @@ private fun Screen.Usage(weekly: Boolean, days: IntRange) {
                 }
             }
         }
-        if (allowed && selected > 0) {
+        if (data.usage && (!allowed || selected > 0)) {
             Rule()
             GroupButton(Group.BUDGET)
         }
@@ -190,15 +191,18 @@ private fun Screen.WeekChart(days: IntRange, values: Map<Int, Int>, budget: Int?
         val text = if (day in small) "<1" else n.toString()
         t("$text phút", "$text min")
     } ?: none
-    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Column(Modifier.height(112.dp), verticalArrangement = Arrangement.SpaceBetween,
-            horizontalAlignment = Alignment.End) {
-            listOf(ceiling, ceiling / 2, 0).forEach { level ->
-                Text(level.toString(), style = MaterialTheme.typography.bodySmall, color = paints.secondary)
+    val description: (Int) -> String = { "${dayName(it)}, ${length(it)}" }
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+        if (maxWidth / LocalDensity.current.fontScale < 215.dp) {
+            DayRows(days, values, budget, ceiling, names, small, pick, { pick = it }, description)
+        } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.height(112.dp), verticalArrangement = Arrangement.SpaceBetween,
+                horizontalAlignment = Alignment.End) {
+                listOf(ceiling, ceiling / 2, 0).forEach { level ->
+                    Text(level.toString(), style = MaterialTheme.typography.bodySmall, color = paints.secondary)
+                }
             }
-        }
-        Plot(days, values, budget, ceiling, names, small, pick, { pick = it }) { day ->
-            "${dayName(day)}, ${length(day)}"
+            Plot(days, values, budget, ceiling, names, small, pick, { pick = it }, description)
         }
     }
     Text("${dayName(pick)}  ·  ${length(pick)}", style = MaterialTheme.typography.titleSmall)
@@ -207,6 +211,47 @@ private fun Screen.WeekChart(days: IntRange, values: Map<Int, Int>, budget: Int?
         if (budget != null) t("Chấm tròn là ngày thiếu dữ liệu. Tổng chỉ gồm ngày đã đo.",
             "Dots mark missing data. Only measured days count toward the total.")
         else t("Chấm tròn là ngày chưa ghi nhận phiên.", "Dots mark days with no recorded focus."))
+}
+
+/** At large text sizes, put each day on a separate line with its value in minutes. */
+@Composable
+private fun DayRows(days: IntRange, values: Map<Int, Int>, budget: Int?, ceiling: Int,
+                    names: List<String>, small: Set<Int>, pick: Int, choose: (Int) -> Unit,
+                    describe: (Int) -> String) {
+    // Scale from the actual text sizes. Android scales larger sp units less aggressively.
+    val labelWidth = with(LocalDensity.current) { 13.sp.toDp() * 2.1f }
+    val valueWidth = with(LocalDensity.current) { 14.sp.toDp() * 2.8f }
+    val limit = paints.warning
+    Column(Modifier.fillMaxWidth().selectableGroup()) {
+        days.forEach { day ->
+            val value = values[day]
+            val selected = day == pick
+            val tone = if (budget != null && value != null && value >= budget) paints.sun else paints.accent
+            Row(Modifier.fillMaxWidth().clip(SmallShape).then(if (selected) Modifier.background(paints.mint) else Modifier)
+                .semantics { contentDescription = describe(day) }
+                .selectable(selected, role = Role.RadioButton) { choose(day) }
+                .heightIn(min = 48.dp).padding(horizontal = 6.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(names[(day + 3).mod(7)], Modifier.width(labelWidth).clearAndSetSemantics {},
+                    style = MaterialTheme.typography.labelMedium)
+                Box(Modifier.weight(1f).height(24.dp), contentAlignment = Alignment.CenterStart) {
+                    Box(Modifier.fillMaxWidth().height(7.dp).background(paints.quiet, CircleShape))
+                    if (value == null) Box(Modifier.size(7.dp).background(paints.secondary, CircleShape))
+                    else if (value > 0 || day in small) Box(Modifier.widthIn(min = 7.dp)
+                        .fillMaxWidth(value.toFloat() / ceiling).height(7.dp).background(tone, CircleShape))
+                    if (budget != null) Canvas(Modifier.fillMaxSize()) {
+                        val x = size.width * budget / ceiling
+                        drawLine(limit, Offset(x, 0f), Offset(x, size.height), 1.6.dp.toPx(),
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 2.dp.toPx())))
+                    }
+                }
+                Box(Modifier.width(valueWidth), contentAlignment = Alignment.CenterEnd) {
+                    Text(if (day in small) "<1" else value?.toString() ?: "–", Modifier.clearAndSetSemantics {},
+                        style = MaterialTheme.typography.titleSmall)
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -245,7 +290,7 @@ private fun Plot(days: IntRange, values: Map<Int, Int>, budget: Int?, ceiling: I
                         else Box(Modifier.width(20.dp).height(maxOf(if (day in small || value > 0) 6.dp else 3.dp, 96.dp * (value.toFloat() / ceiling)))
                             .background(tone, RoundedCornerShape(7.dp, 7.dp, 2.dp, 2.dp)))
                     }
-                    Text(names[(day + 3).mod(7)], Modifier.padding(top = 10.dp, bottom = 3.dp),
+                    Text(names[(day + 3).mod(7)], Modifier.padding(top = 10.dp, bottom = 3.dp).clearAndSetSemantics {},
                         color = if (active) paints.accent else paints.secondary, style = MaterialTheme.typography.labelMedium,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
                     Box(Modifier.size(5.dp).background(if (active) paints.sun else paints.surface, CircleShape))

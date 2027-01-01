@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -77,7 +78,7 @@ internal fun Screen.Dial(width: Dp, edit: () -> Unit) {
     val haptics = LocalHapticFeedback.current
     fun commit(minutes: Int) {
         change {
-            if (timer.phase == Phase.IDLE) copy(focusMinutes = minutes.coerceIn(minimum, 120)) else this
+            if (this.timer.phase == Phase.IDLE) copy(focusMinutes = minutes.coerceIn(minimum, 120)) else this
         }
     }
     val input = if (!idle) Modifier else Modifier
@@ -144,11 +145,11 @@ internal fun Screen.Dial(width: Dp, edit: () -> Unit) {
             drawCircle(scheme.paper, (if (idle) 11.dp else 8.dp).toPx(), sun)
             drawCircle(scheme.sun, (if (idle) 8.5.dp else 5.5.dp).toPx(), sun)
         }
-    val density = LocalDensity.current
+        val density = LocalDensity.current
         val digits = with(density) { (width * if (time > 5_999_000L) .177f else .207f).toSp() }
         val action = if (idle) Modifier.clip(GroupShape).clickable(
             onClickLabel = settings, role = Role.Button, onClick = edit) else Modifier
-        Column(Modifier.offset(y = width * .215f).then(action).padding(horizontal = 4.dp),
+        Column(Modifier.offset(y = width * (if (width < 240.dp) .19f else .215f)).then(action).padding(horizontal = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.height(width * .112f), contentAlignment = Alignment.Center) {
                 Text(label.uppercase(), color = dial, style = MaterialTheme.typography.labelSmall,
@@ -159,7 +160,7 @@ internal fun Screen.Dial(width: Dp, edit: () -> Unit) {
                 fontSize = digits, fontWeight = FontWeight.Medium, lineHeight = digits * 1.17f,
                 letterSpacing = digits * -.065f, maxLines = 1)
         }
-        if (idle && width >= 285.dp) {
+        if (idle && width >= 305.dp) {
             Row(Modifier.align(Alignment.BottomCenter).width(width * .80f).height(48.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 listOf(minimum.toString(), "120").forEach { value ->
@@ -184,9 +185,10 @@ internal fun Screen.Dial(width: Dp, edit: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val color = if (idle) scheme.accent else scheme.secondary
                 if (idle) Symbol(Glyph.SlidersHorizontal, 16.dp, color)
+                val hintSize = with(density) { 14.sp.toDp().coerceAtMost(width * .063f).toSp() }
                 Text(hint, style = MaterialTheme.typography.titleSmall, color = color,
-                    fontSize = with(density) { 14.sp.toDp().coerceAtMost(width * .063f).toSp() },
-                    lineHeight = with(density) { 19.dp.toSp() })
+                    fontSize = hintSize, lineHeight = hintSize * 1.35f,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -137,24 +138,30 @@ internal fun Segments(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun Screen.Sheet(
-    title: String, dismiss: () -> Unit, scroll: Boolean = true, content: @Composable ColumnScope.() -> Unit,
+    title: String, dismiss: () -> Unit, search: Boolean = false, back: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = dismiss, sheetState = sheet, properties = sheetProperties(paints.dark, data.hideGoal),
         sheetMaxWidth = MaxWidth,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), containerColor = paints.paper,
         contentColor = paints.ink, scrimColor = Color(0x83031110), dragHandle = null) {
+        if (back != null) SheetBack(back)
         Box(Modifier.padding(top = 10.dp).align(Alignment.CenterHorizontally)
             .size(40.dp, 4.dp).background(paints.stroke, CircleShape))
-        Row(Modifier.fillMaxWidth().padding(start = Gutter, end = 12.dp, top = 8.dp, bottom = 12.dp),
+        val typing = search && WindowInsets.ime.getBottom(LocalDensity.current) > 0
+        if (typing) Spacer(Modifier.height(8.dp))
+        else Row(Modifier.fillMaxWidth().padding(start = Gutter, end = 12.dp, top = 8.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically) {
+            if (back != null) ActionIcon(Glyph.ArrowLeft, t("Quay lại", "Go back"), back)
             Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
             ActionIcon(Glyph.X, t("Đóng", "Close"), dismiss)
         }
         val body = Modifier.fillMaxWidth().weight(1f, fill = false)
-        Column((if (scroll) body.verticalScroll(rememberScrollState()) else body)
-            .padding(horizontal = Gutter).padding(bottom = 22.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
+        val scrollState = key(back != null) { rememberScrollState() }
+        Column((if (search) body else body.verticalScroll(scrollState))
+            .padding(horizontal = Gutter).padding(bottom = if (typing) 8.dp else 22.dp),
+            verticalArrangement = Arrangement.spacedBy(if (typing) 8.dp else 16.dp), content = content)
     }
 }
 
@@ -164,13 +171,23 @@ internal fun Screen.Confirm(
     action: () -> Unit,
 ) {
     Sheet(title, dismiss) {
-        Note(body)
-        Primary(confirm, { action(); dismiss() }, Modifier.fillMaxWidth(),
-            fill = if (destructive) paints.danger else paints.accent,
-            ink = if (destructive && !paints.dark) Color.White else paints.onAccent)
-        Primary(t("Hủy", "Cancel"), dismiss, Modifier.fillMaxWidth(), fill = paints.quiet, ink = paints.ink)
+        ConfirmActions(body, confirm, dismiss, destructive) { action(); dismiss() }
     }
+}
+
+@Composable
+internal fun Screen.ConfirmActions(
+    body: String, confirm: String, cancel: () -> Unit, destructive: Boolean = false, action: () -> Unit,
+) {
+    Note(body)
+    Primary(confirm, action, Modifier.fillMaxWidth(),
+        fill = if (destructive) paints.danger else paints.accent,
+        ink = if (destructive && !paints.dark) Color.White else paints.onAccent)
+    Primary(t("Hủy", "Cancel"), cancel, Modifier.fillMaxWidth(), fill = paints.quiet, ink = paints.ink)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 internal expect fun sheetProperties(dark: Boolean, secure: Boolean): ModalBottomSheetProperties
+
+@Composable
+internal expect fun SheetBack(back: () -> Unit)

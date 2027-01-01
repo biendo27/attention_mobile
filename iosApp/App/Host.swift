@@ -66,7 +66,8 @@ final class Host: ObservableObject, IosHost {
             let reload = snapshot.language != state.language || snapshot.goal != state.goal
                 || snapshot.hideGoal != state.hideGoal || snapshot.goalDay != state.goalDay
                 || snapshot.goalDone != state.goalDone || snapshot.appearance != state.appearance
-                || snapshot.focusMinutes != state.focusMinutes || snapshot.timer.phase != state.timer.phase
+                || snapshot.focusMinutes != state.focusMinutes || snapshot.breakMinutes != state.breakMinutes
+                || snapshot.timer.phase != state.timer.phase
                 || snapshot.timer.endMs != state.timer.endMs || snapshot.timer.pausedMs != state.timer.pausedMs
             state = snapshot
             if reload { WidgetCenter.shared.reloadAllTimelines() }

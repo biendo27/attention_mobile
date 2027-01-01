@@ -42,6 +42,7 @@ done
 adb emu avd name | tr -d '\r' | grep -x attention-test
 adb shell wm dismiss-keyguard
 adb shell settings put system screen_off_timeout 1800000
+adb shell settings put secure show_ime_with_hard_keyboard 1
 adb install -t androidApp/build/outputs/apk/debug/androidApp-debug.apk
 adb install -t androidApp/build/outputs/apk/androidTest/debug/androidApp-debug-androidTest.apk
 run_suite() {

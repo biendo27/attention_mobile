@@ -45,7 +45,8 @@ internal fun Screen.Today(protect: () -> Unit, insights: () -> Unit, settings: (
                 val width = minOf(pageWidth * .5f - 8.dp, space / .82f, 430.dp).coerceAtLeast(194.dp)
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).heightIn(min = viewport),
                     horizontalAlignment = Alignment.CenterHorizontally) {
-                    BrandHeader(insights, settings, compact = !tablet)
+                    BrandHeader(insights, settings, compact = !tablet,
+                        markOnly = pageWidth / 2 / LocalDensity.current.fontScale < 234.dp)
                     if (tablet) {
                         Spacer(Modifier.height(20.dp))
                         priority()
@@ -87,7 +88,7 @@ internal fun Screen.Today(protect: () -> Unit, insights: () -> Unit, settings: (
 }
 
 @Composable
-private fun Screen.BrandHeader(insights: () -> Unit, settings: () -> Unit, compact: Boolean) {
+private fun Screen.BrandHeader(insights: () -> Unit, settings: () -> Unit, compact: Boolean, markOnly: Boolean = false) {
     val focused = data.focusTotals(now)[now.day] ?: 0L
     val minutes = if (focused in 1..59_999) "<1" else (focused / 60_000).toString()
     val amount = t("$minutes phút", "$minutes min")
@@ -98,7 +99,8 @@ private fun Screen.BrandHeader(insights: () -> Unit, settings: () -> Unit, compa
         verticalAlignment = Alignment.CenterVertically) {
         Mark(if (compact) 26.dp else 31.dp)
         Spacer(Modifier.width(8.dp))
-        Text("Attention", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
+        if (markOnly) Spacer(Modifier.weight(1f))
+        else Text("Attention", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
             letterSpacing = (-.8).sp, fontSize = with(LocalDensity.current) {
                 (if (compact) 18.dp else 21.dp).toSp()
             }, maxLines = 1, overflow = TextOverflow.Ellipsis)

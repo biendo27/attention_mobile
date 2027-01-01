@@ -57,8 +57,32 @@ private fun Screen.ScheduleEditor(original: Schedule?, dismiss: () -> Unit) {
     }
     val from = t("Bắt đầu", "Starts")
     val until = t("Kết thúc", "Ends")
-    Sheet(if (original == null) t("Thêm khung giờ", "Add time window") else t("Sửa khung giờ", "Edit time window"),
-        dismiss) {
+    val title = when {
+        pick >= 0 -> if (pick == 0) from else until
+        remove -> t("Xóa khung giờ?", "Remove window?")
+        original == null -> t("Thêm khung giờ", "Add time window")
+        else -> t("Sửa khung giờ", "Edit time window")
+    }
+    fun back() {
+        pick = -1
+        remove = false
+    }
+    Sheet(title, dismiss, back = if (pick >= 0 || remove) ::back else null) {
+        if (pick >= 0) {
+            ClockPicker(if (pick == 0) start else end) {
+                if (pick == 0) start = it else end = it
+                back()
+            }
+            return@Sheet
+        }
+        if (remove && original != null) {
+            ConfirmActions(t("Ngừng chặn theo lịch này hằng ngày.", "Stop blocking during this daily window."),
+                t("Xóa", "Remove"), ::back, destructive = true) {
+                change { copy(schedules = schedules - original) }
+                dismiss()
+            }
+            return@Sheet
+        }
         Segments(listOf(t("Giờ làm", "Work"), t("Buổi tối", "Evening"), t("Qua đêm", "Overnight")),
             presets.indexOf(window), listOf(Glyph.Sun, Glyph.Sunset, Glyph.Moon)) { preset ->
             start = presets[preset].start
@@ -84,37 +108,5 @@ private fun Screen.ScheduleEditor(original: Schedule?, dismiss: () -> Unit) {
         }, Modifier.fillMaxWidth(), Glyph.Check, enabled = violation == null)
         if (original != null) Primary(t("Xóa khung giờ", "Remove window"), { remove = true },
             Modifier.fillMaxWidth(), Glyph.Trash, paints.quiet, paints.danger)
-    }
-    if (pick >= 0) ClockPicker(if (pick == 0) from else until, if (pick == 0) start else end, { pick = -1 }) {
-        if (pick == 0) start = it else end = it
-        pick = -1
-    }
-    if (remove && original != null) Confirm(t("Xóa khung giờ?", "Remove window?"),
-        t("Ngừng chặn theo lịch này hằng ngày.", "Stop blocking during this daily window."),
-        t("Xóa", "Remove"), { remove = false }, destructive = true) {
-        change { copy(schedules = schedules - original) }
-        dismiss()
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun Screen.ClockPicker(title: String, minute: Int, dismiss: () -> Unit, save: (Int) -> Unit) {
-    val clock = rememberTimePickerState(minute / 60, minute % 60, is24Hour = true)
-    var keyboard by rememberSaveable { mutableStateOf(false) }
-    Sheet(title, dismiss) {
-        if (keyboard) {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TimeInput(clock) }
-        } else {
-            ClockWheels(clock.hour, clock.minute, { clock.hour = it }, { clock.minute = it })
-        }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            ActionIcon(if (keyboard) Glyph.Clock else Glyph.PencilLine,
-                if (keyboard) t("Cuộn chọn giờ", "Use wheels") else t("Dùng bàn phím", "Use keyboard"),
-                { keyboard = !keyboard }, fill = paints.quiet)
-            Primary(t("Chọn ${clockText(clock.hour * 60 + clock.minute)}", "Set ${clockText(clock.hour * 60 + clock.minute)}"),
-                { save(clock.hour * 60 + clock.minute) }, Modifier.weight(1f))
-        }
     }
 }

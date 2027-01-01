@@ -6,23 +6,86 @@ import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.*
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @Composable
-internal fun Screen.ClockWheels(hour: Int, minute: Int, selectHour: (Int) -> Unit, selectMinute: (Int) -> Unit) {
+internal fun Screen.ClockPicker(minute: Int, save: (Int) -> Unit) {
+    val hours = rememberTextFieldState((minute / 60).two())
+    val minutes = rememberTextFieldState((minute % 60).two())
+    var keyboard by rememberSaveable { mutableStateOf(false) }
+    val hour = hours.text.toString().toIntOrNull()?.takeIf { it in 0..23 }
+    val part = minutes.text.toString().toIntOrNull()?.takeIf { it in 0..59 }
+    val valid = hour != null && part != null
+    val total = (hour ?: minute / 60) * 60 + (part ?: minute % 60)
+    if (keyboard) {
+        val hourField = remember { FocusRequester() }
+        val minuteField = remember { FocusRequester() }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
+            ClockField(t("Giờ", "Hour"), hours, hour == null, hourField, ImeAction.Next)
+            Text(":", style = MaterialTheme.typography.titleLarge)
+            ClockField(t("Phút", "Minute"), minutes, part == null, minuteField, ImeAction.Done)
+        }
+        LaunchedEffect(Unit) {
+            hourField.requestFocus()
+            // Wait for the edit to commit before handing input to the other field.
+            snapshotFlow { hours.text.toString() }.drop(1).collect {
+                if (it.length == 2 && it.toIntOrNull() in 0..23) minuteField.requestFocus()
+            }
+        }
+        if (!valid) Note(t("Giờ từ 00 đến 23, phút từ 00 đến 59.", "Enter 00–23 hours and 00–59 minutes."), paints.danger)
+    } else {
+        ClockWheels(total / 60, total % 60,
+            { hours.setTextAndPlaceCursorAtEnd(it.two()) }, { minutes.setTextAndPlaceCursorAtEnd(it.two()) })
+    }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        ActionIcon(if (keyboard) Glyph.Clock else Glyph.PencilLine,
+            if (keyboard) t("Cuộn chọn giờ", "Use wheels") else t("Dùng bàn phím", "Use keyboard"),
+            { keyboard = !keyboard }, fill = paints.quiet)
+        val label = if (valid) t("Chọn ${clockText(total)}", "Set ${clockText(total)}") else t("Chọn giờ", "Set time")
+        Primary(label, { save(total) }, Modifier.weight(1f), enabled = valid)
+    }
+}
+
+@Composable
+private fun RowScope.ClockField(label: String, state: TextFieldState, invalid: Boolean,
+                               field: FocusRequester, action: ImeAction) {
+    OutlinedTextField(state, Modifier.weight(1f, fill = false).widthIn(max = 136.dp).focusRequester(field)
+        .onFocusChanged { if (it.isFocused) state.edit { selectAll() } },
+        shape = SmallShape, label = { Text(label) }, lineLimits = TextFieldLineLimits.SingleLine, isError = invalid,
+        inputTransformation = { if (length > 2 || !asCharSequence().all { it in '0'..'9' }) revertAllChanges() },
+        textStyle = MaterialTheme.typography.titleLarge.copy(textAlign = TextAlign.Center,
+            fontSize = 28.sp, lineHeight = 36.sp),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = action))
+}
+
+@Composable
+private fun Screen.ClockWheels(hour: Int, minute: Int, selectHour: (Int) -> Unit, selectMinute: (Int) -> Unit) {
     val slot = with(LocalDensity.current) { maxOf(50.dp, 38.sp.toDp()) }
     val hours = t("Giờ", "Hours")
     val minutes = t("Phút", "Minutes")
