@@ -146,7 +146,7 @@ internal fun Screen.Sheet(
         sheetMaxWidth = MaxWidth,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), containerColor = paints.paper,
         contentColor = paints.ink, scrimColor = Color(0x83031110), dragHandle = null) {
-        if (back != null) SheetBack(back)
+        SheetWindow(paints.dark, back)
         Box(Modifier.padding(top = 10.dp).align(Alignment.CenterHorizontally)
             .size(40.dp, 4.dp).background(paints.stroke, CircleShape))
         val typing = search && WindowInsets.ime.getBottom(LocalDensity.current) > 0
@@ -190,4 +190,4 @@ internal fun Screen.ConfirmActions(
 internal expect fun sheetProperties(dark: Boolean, secure: Boolean): ModalBottomSheetProperties
 
 @Composable
-internal expect fun SheetBack(back: () -> Unit)
+internal expect fun SheetWindow(dark: Boolean, back: (() -> Unit)?)

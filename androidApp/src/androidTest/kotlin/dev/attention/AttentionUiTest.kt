@@ -3,17 +3,20 @@ package dev.attention
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Rect
+import android.os.Build
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsetsController
+import android.view.inspector.WindowInspector
 import android.widget.Button
 import android.widget.TextView
 import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.*
 import org.junit.Rule
@@ -66,6 +69,30 @@ class AttentionUiTest {
         app.onNodeWithContentDescription("Đóng").performClick()
         app.onNodeWithText("Bắt đầu tập trung").assertIsDisplayed()
         assertFalse(app.activity.read().protection)
+    }
+
+    @Test fun changingThemeAndLanguageUpdatesTheOpenSheet() {
+        fun checkBars(light: Boolean) {
+            if (Build.VERSION.SDK_INT < 30) return
+            app.runOnIdle {
+                val window = WindowInspector.getGlobalWindowViews().single { it.hasWindowFocus() }
+                assertNotSame(app.activity.window.decorView, window)
+                val appearance = checkNotNull(window.windowInsetsController).systemBarsAppearance
+                assertEquals(light, appearance and WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS != 0)
+                assertEquals(light, appearance and WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS != 0)
+            }
+        }
+        app.onNodeWithContentDescription("Cài đặt").performClick()
+        app.onNodeWithText("Tối").performScrollTo().performClick().assertIsSelected()
+        app.onNodeWithText("English").performScrollTo().performClick()
+        app.onNodeWithText("Dark").assertIsSelected()
+        checkBars(light = false)
+        app.onNodeWithText("Light").performScrollTo().performClick().assertIsSelected()
+        checkBars(light = true)
+        app.onNodeWithText("System").performScrollTo().performClick()
+        app.onNodeWithText("Tiếng Việt").performScrollTo().performClick()
+        app.onNodeWithContentDescription("Đóng").performClick()
+        app.onNodeWithText("Bắt đầu tập trung").assertIsDisplayed()
     }
 
     @Test fun selectAnAppWhileSearchingAndClearItAgain() {
