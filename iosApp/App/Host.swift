@@ -29,6 +29,14 @@ final class Host: ObservableObject, IosHost {
     @MainActor private(set) lazy var privacy = PrivacyCover(host: self)
     lazy var adapter = IosAdapter(host: self)
 
+    var colorScheme: ColorScheme? {
+        switch state.appearance {
+        case "DARK": return .dark
+        case "LIGHT": return .light
+        default: return nil
+        }
+    }
+
     func clock() -> Moment {
         let now = Date()
         let window = Calendar.current.dateInterval(of: .day, for: now)!
@@ -57,6 +65,9 @@ final class Host: ObservableObject, IosHost {
             try Vault.save(data, as: "state")
             let reload = snapshot.language != state.language || snapshot.goal != state.goal
                 || snapshot.hideGoal != state.hideGoal || snapshot.goalDay != state.goalDay
+                || snapshot.goalDone != state.goalDone || snapshot.appearance != state.appearance
+                || snapshot.focusMinutes != state.focusMinutes || snapshot.timer.phase != state.timer.phase
+                || snapshot.timer.endMs != state.timer.endMs || snapshot.timer.pausedMs != state.timer.pausedMs
             state = snapshot
             if reload { WidgetCenter.shared.reloadAllTimelines() }
             synchronize()

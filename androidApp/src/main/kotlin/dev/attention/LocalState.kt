@@ -5,7 +5,8 @@ import android.app.Application
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import android.os.Process
 import android.view.accessibility.AccessibilityManager
 import android.accessibilityservice.AccessibilityServiceInfo
@@ -52,7 +53,7 @@ internal fun Context.excludedApps(): Set<String> = buildSet {
         "com.android.emergency", "com.android.server.telecom", "com.android.permissioncontroller",
         "com.google.android.permissioncontroller", "com.google.android.apps.safetyhub"))
     listOf(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
-        Intent(Intent.ACTION_DIAL, Uri.parse("tel:"))).forEach { intent ->
+        Intent(Intent.ACTION_DIAL, "tel:".toUri())).forEach { intent ->
         packageManager.queryIntentActivities(intent, 0).forEach { add(it.activityInfo.packageName) }
     }
     getSystemService(android.telecom.TelecomManager::class.java)?.defaultDialerPackage?.let(::add)
@@ -77,7 +78,7 @@ internal fun Context.change(
         else -> since
     }
     if (next != previous || since != cutoff) {
-        prefs.edit().putString("snapshot", next.encode()).putLong("since", cutoff).apply()
+        prefs.edit { putString("snapshot", next.encode()).putLong("since", cutoff) }
         refresh(next)
     }
     next
@@ -99,3 +100,12 @@ internal fun Context.launcherChoices(): List<AppChoice> {
         .map { AppChoice(it.activityInfo.packageName, it.loadLabel(packageManager).toString()) }
         .sortedBy { it.label.lowercase() }
 }
+
+internal fun Context.isDark(state: AttentionState): Boolean = when (state.appearance) {
+    Appearance.LIGHT -> false
+    Appearance.DARK -> true
+    Appearance.SYSTEM -> resources.configuration.isNightMode()
+}
+
+private fun android.content.res.Configuration.isNightMode() =
+    uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES

@@ -2,4 +2,6 @@
     <string name="app_name" translatable="false">Attention</string>
     <string name="protection_description">Attention detects selected apps to show reminders or temporary blocks. Optional feed filtering checks screen element IDs. It never saves screen content. Disable this service anytime in Accessibility.</string>
     <string name="widget_label">Today’s priority and focus timer</string>
+    <string name="widget_priority">Today’s priority</string>
+    <string name="widget_action">Start focus</string>
 </resources>

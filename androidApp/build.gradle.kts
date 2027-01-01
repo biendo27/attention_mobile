@@ -10,13 +10,14 @@ android {
 
     defaultConfig {
         applicationId = "dev.attention"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.compileSdk.get().toInt()
         versionCode = 1
         versionName = "1.0"
     }
 
-    sourceSets.getByName("main").assets.srcDir("../filters")
+    sourceSets.getByName("main").assets.directories.add("../filters")
     buildFeatures.compose = true
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -33,5 +34,7 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.json)
     testImplementation(libs.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.compose.android.test)
     testImplementation(kotlin("test"))
 }

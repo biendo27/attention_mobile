@@ -5,6 +5,7 @@ import UIKit
 final class AttentionShield: ShieldConfigurationDataSource {
     override func configuration(shielding application: Application) -> ShieldConfiguration {
         let state = (try? Vault.snapshot()) ?? Snapshot()
+        let palette = LakeColors(state.appearance, systemDark: UITraitCollection.current.userInterfaceStyle == .dark)
         let now = Date()
         let reason = application.token.flatMap { token -> Snapshot.ShieldReason? in
             guard Vault.monitoring, let selection = try? Selections.read(),
@@ -28,7 +29,7 @@ final class AttentionShield: ShieldConfigurationDataSource {
                                       "In Attention, choose Protect to request 15 minutes of access.")
         #if compiler(>=6.3)
         if #available(iOS 26.5, *) {
-            secondary = .init(text: state.text("Mở Attention", "Open Attention"), color: .label)
+            secondary = .init(text: state.text("Mở Attention", "Open Attention"), color: palette.ink)
             instructions = state.text("Mở Attention để xin 15 phút truy cập.",
                                       "Open Attention to request 15 minutes of access.")
         }
@@ -38,13 +39,13 @@ final class AttentionShield: ShieldConfigurationDataSource {
         }
 
         return ShieldConfiguration(
-            backgroundBlurStyle: .systemMaterial,
-            backgroundColor: .systemBackground,
-            icon: UIImage(systemName: "leaf.fill"),
-            title: .init(text: title, color: .label),
-            subtitle: .init(text: instructions, color: .secondaryLabel),
-            primaryButtonLabel: .init(text: state.text("Quay lại", "Go back"), color: .white),
-            primaryButtonBackgroundColor: .systemIndigo,
+            backgroundBlurStyle: nil,
+            backgroundColor: palette.paper,
+            icon: UIImage(named: "AttentionMark"),
+            title: .init(text: title, color: palette.ink),
+            subtitle: .init(text: instructions, color: palette.secondary),
+            primaryButtonLabel: .init(text: state.text("Quay lại", "Go back"), color: palette.paper),
+            primaryButtonBackgroundColor: palette.accent,
             secondaryButtonLabel: secondary)
     }
 }

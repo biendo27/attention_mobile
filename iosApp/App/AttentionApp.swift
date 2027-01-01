@@ -13,6 +13,8 @@ struct AttentionApplication: App {
         WindowGroup {
             ComposeScreen(host: host)
                 .ignoresSafeArea()
+                .preferredColorScheme(host.colorScheme)
+                .tint(Color(uiColor: LakeColors.adaptiveAccent))
                 .onAppear {
                     _ = host.privacy
                     host.activate()

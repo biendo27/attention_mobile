@@ -37,22 +37,40 @@ struct TotalsScene: DeviceActivityReportScene {
 struct TotalsView: View {
     let days: [UsageDay]
     let vi: Bool
+    @Environment(\.colorScheme) private var scheme
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            if days.isEmpty {
-                Text(vi ? "Chưa có dữ liệu" : "No activity data available")
-            } else {
-                Text(duration(days.reduce(0) { $0 + $1.seconds })).font(.largeTitle.bold())
-                ForEach(days) { day in
-                    HStack {
-                        Text(day.id, style: .date)
-                        Spacer()
-                        Text(duration(day.seconds)).monospacedDigit()
+        let colors = LakeColors(systemDark: scheme == .dark)
+        let largest = days.map(\.seconds).max() ?? 0
+        let ceiling = max(1_800, ceil(largest / 1_800) * 1_800)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                Label(vi ? "Ứng dụng đã chọn" : "Selected apps", systemImage: "chart.bar.fill")
+                    .font(.headline).foregroundStyle(Color(uiColor: colors.accent))
+                if days.isEmpty {
+                    Text(vi ? "Chưa có dữ liệu trong khoảng này." : "No measurements for this period.")
+                        .foregroundStyle(Color(uiColor: colors.secondary))
+                } else {
+                    Text(duration(days.reduce(0) { $0 + $1.seconds })).font(.largeTitle.bold()).monospacedDigit()
+                    ForEach(days) { day in
+                        VStack(spacing: 10) {
+                            HStack {
+                                Text(day.id, style: .date)
+                                Spacer()
+                                Text(duration(day.seconds)).fontWeight(.semibold).monospacedDigit()
+                            }
+                            ProgressView(value: day.seconds, total: ceiling)
+                                .tint(Color(uiColor: colors.accent)).accessibilityHidden(true)
+                        }.accessibilityElement(children: .combine)
                     }
-                    ProgressView(value: day.seconds, total: max(1, days.map(\.seconds).max() ?? 1))
+                    Text(vi ? "Tổng chỉ gồm những ngày có dữ liệu từ Screen Time."
+                         : "Only days reported by Screen Time are included.")
+                        .font(.footnote).foregroundStyle(Color(uiColor: colors.secondary))
                 }
-            }
-        }.padding()
+            }.padding(22).frame(maxWidth: .infinity, alignment: .leading)
+                .foregroundStyle(Color(uiColor: colors.ink))
+        }.background(Color(uiColor: colors.paper))
+            .environment(\.locale, Locale(identifier: vi ? "vi_VN" : "en_US"))
     }
 
     private func duration(_ seconds: TimeInterval) -> String {

@@ -2,6 +2,7 @@ package dev.attention
 
 import android.annotation.SuppressLint
 import android.os.Bundle
+import android.view.Gravity
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebStorage
@@ -11,6 +12,10 @@ import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.Toast
+import android.widget.TextView
+import android.widget.ImageView
+import androidx.activity.enableEdgeToEdge
+import androidx.core.view.WindowCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
 import androidx.core.view.ViewCompat
@@ -86,11 +91,36 @@ class FilteredViewer : ComponentActivity() {
                 }
             }
         }
+        enableEdgeToEdge()
+        val style = NativeStyle(this, isDark(state))
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !style.dark
+            isAppearanceLightNavigationBars = !style.dark
+        }
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(Button(context).apply {
-                text = state.say("Close viewer", "Đóng trình xem")
-                setOnClickListener { finish() }
+            setBackgroundColor(style.paper)
+            addView(LinearLayout(context).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(style.dp(18), style.dp(6), style.dp(10), style.dp(6))
+                addView(ImageView(context).apply { setImageResource(R.drawable.brand) }, style.dp(28), style.dp(28))
+                addView(TextView(context).apply {
+                    text = URI(viewer.origins().first()).host.removePrefix("www.")
+                    textSize = 16f
+                    typeface = style.type("inter_semibold")
+                    setTextColor(style.ink)
+                    setPaddingRelative(style.dp(10), 0, 0, 0)
+                }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                addView(Button(context).apply {
+                    text = state.say("Close", "Đóng")
+                    contentDescription = state.say("Close viewer", "Đóng trình xem")
+                    isAllCaps = false
+                    minHeight = style.dp(48)
+                    typeface = style.type("inter_semibold")
+                    setTextColor(style.accent)
+                    background = style.rounded(style.ink and 0x00ffffff or 0x10000000, 14)
+                    setOnClickListener { finish() }
+                })
             })
             addView(web, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         }

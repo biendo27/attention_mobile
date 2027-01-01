@@ -1,39 +1,25 @@
 package dev.attention
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
-
-internal val Ink = Color(0xff103f42)
-internal val Teal = Color(0xff126a65)
-internal val Muted = Color(0xff476665)
-internal val Paper = Color(0xfff6f7ef)
-private val palette = lightColorScheme(
-    primary = Teal, onPrimary = Color.White, background = Paper, surface = Paper,
-    onSurface = Ink, onBackground = Ink, onSurfaceVariant = Muted,
-    secondaryContainer = Color(0xffd6ebe1), onSecondaryContainer = Ink,
-    surfaceContainerHigh = Paper, outline = Muted,
-)
 
 @Stable
 internal class Screen(val host: AttentionPlatform) {
@@ -64,84 +50,90 @@ internal class Screen(val host: AttentionPlatform) {
 @Composable
 fun AttentionApp(platform: AttentionPlatform) {
     val screen = remember(platform) { Screen(platform) }
-    var tab by remember { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var settings by rememberSaveable { mutableStateOf(false) }
+    val pages = rememberSaveableStateHolder()
     LaunchedEffect(screen) {
         while (true) {
             screen.refresh()
             delay(1_000)
         }
     }
-    MaterialTheme(colorScheme = palette) {
-        val titles = with(screen) {
-            listOf(t("Hôm nay", "Today"), t("Bảo vệ", "Protect"), t("Báo cáo", "Insights"), t("Cài đặt", "Settings"))
-        }
-        Column(Modifier.fillMaxSize().background(Paper)) {
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                key(tab) {
-                    if (tab == 0) screen.Today { tab = 1 }
-                    else Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().statusBarsPadding()
-                        .verticalScroll(rememberScrollState()).padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Text(titles[tab], color = Ink, fontFamily = FontFamily.Serif, fontSize = 35.sp)
-                        when (tab) {
-                            1 -> screen.Protection()
-                            2 -> screen.Insights()
-                            else -> screen.Settings()
+    AttentionTheme(screen.data.appearance) {
+        val dark = paints.dark
+        LaunchedEffect(dark) { platform.applyBarStyle(dark) }
+        with(screen) {
+            val titles = listOf(t("Hôm nay", "Today"), t("Bảo vệ", "Protect"), t("Báo cáo", "Insights"))
+            Column(Modifier.fillMaxSize().background(paints.paper)) {
+                Box(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+                ), contentAlignment = Alignment.TopCenter) {
+                    pages.SaveableStateProvider(tab) {
+                        if (tab == 0) Today({ tab = 1 }, { tab = 2 }, { settings = true })
+                        else Column(Modifier.widthIn(max = MaxWidth).fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = Gutter).padding(bottom = 24.dp),
+                            verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                            PageHeader(titles[tab], { tab = 0 }, { settings = true })
+                            if (tab == 1) Protection() else Insights { tab = 0 }
                         }
                     }
                 }
+                Navigation(tab, titles) { tab = it }
             }
-            NavigationBar(containerColor = Paper, tonalElevation = 0.dp) {
-                titles.forEachIndexed { index, title ->
-                    NavigationBarItem(tab == index, { tab = index }, icon = {
-                        Symbol(index, if (tab == index) Teal else Muted)
-                    }, label = { Text(title, fontWeight = if (tab == index) FontWeight.Bold else FontWeight.Normal) })
-                }
+            if (settings) Settings { settings = false }
+        }
+    }
+}
+
+@Composable
+private fun Screen.PageHeader(title: String, timer: () -> Unit, settings: () -> Unit) {
+    Column(Modifier.padding(top = 12.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
+            ActionIcon(Glyph.Settings, t("Cài đặt", "Settings"), settings)
+        }
+        if (data.timer.phase != Phase.IDLE) {
+            val label = when {
+                data.timer.pausedMs > 0 -> t("Đã tạm dừng", "Paused")
+                data.timer.phase == Phase.BREAK -> t("Đang nghỉ", "On break")
+                else -> t("Đang tập trung", "Focusing")
+            }
+            Row(Modifier.padding(top = 6.dp).fillMaxWidth().clip(SmallShape).background(paints.mint)
+                .clickable(role = Role.Button, onClick = timer).heightIn(min = 48.dp)
+                .padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Symbol(Glyph.Timer, 18.dp, paints.accent)
+                Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = paints.accent)
+                Text(countdown(data.timer.remaining(now)), style = MaterialTheme.typography.titleSmall,
+                    color = paints.accent)
+                Symbol(Glyph.ChevronRight, 16.dp, paints.accent)
             }
         }
     }
 }
 
 @Composable
-private fun Symbol(index: Int, color: Color) {
-    Canvas(Modifier.size(24.dp)) {
-        val u = size.width / 24
-        val stroke = Stroke(1.8f * u, cap = StrokeCap.Round)
-        when (index) {
-            0 -> drawPath(Path().apply {
-                moveTo(3*u, 10*u); lineTo(12*u, 3*u); lineTo(21*u, 10*u)
-                lineTo(21*u, 21*u); lineTo(15*u, 21*u); lineTo(15*u, 14*u)
-                lineTo(9*u, 14*u); lineTo(9*u, 21*u); lineTo(3*u, 21*u); close()
-            }, color, style = stroke)
-            1 -> drawPath(Path().apply {
-                moveTo(12*u, 2*u); lineTo(21*u, 6*u)
-                cubicTo(21*u, 14*u, 20*u, 18*u, 12*u, 22*u)
-                cubicTo(4*u, 18*u, 3*u, 14*u, 3*u, 6*u); close()
-            }, color, style = stroke)
-            2 -> listOf(13, 5, 9).forEachIndexed { i, y ->
-                val x = (5 + 7*i)*u
-                drawLine(color, Offset(x, y*u), Offset(x, 20*u), 3*u, StrokeCap.Round)
-            }
-            else -> {
-                drawCircle(color, 7*u, style = stroke)
-                drawCircle(color, 2.5f*u, style = stroke)
-                repeat(8) {
-                    val ray = Offset(cos(it*PI/4).toFloat(), sin(it*PI/4).toFloat())
-                    drawLine(color, center + ray * (7*u), center + ray * (10*u), 2*u, StrokeCap.Round)
+private fun Navigation(index: Int, titles: List<String>, choose: (Int) -> Unit) {
+    val icons = listOf(Glyph.Timer, Glyph.ShieldCheck, Glyph.ChartNoAxesColumn)
+    val bg = paints.forest
+    Column(Modifier.fillMaxWidth().background(bg).windowInsetsPadding(
+        WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+    ), horizontalAlignment = Alignment.CenterHorizontally) {
+        HorizontalDivider(color = Cream.copy(alpha = .095f), thickness = .7.dp)
+        Row(Modifier.widthIn(max = MaxWidth).fillMaxWidth().selectableGroup().padding(horizontal = 12.dp)) {
+            titles.forEachIndexed { i, title ->
+                val active = i == index
+                val ink = if (active) Pollen else Cream.copy(alpha = .76f)
+                Column(Modifier.weight(1f).selectable(active, role = Role.Tab, onClick = { choose(i) })
+                    .padding(top = 1.dp, bottom = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Box(Modifier.padding(bottom = 4.dp).size(24.dp, 3.dp).background(if (active) Pollen else bg, CircleShape))
+                    Symbol(icons[i], 23.dp, ink, if (active) 2.2f else 1.7f)
+                    Text(title, color = ink, style = MaterialTheme.typography.labelMedium,
+                        fontSize = 12.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium)
                 }
             }
         }
     }
 }
-
-@Composable
-internal fun Panel(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(22.dp)).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
-}
-
-@Composable
-internal fun Heading(text: String) = Text(text, color = Ink, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-
-@Composable
-internal fun Note(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = Muted)

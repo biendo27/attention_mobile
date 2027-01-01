@@ -30,6 +30,7 @@ targets:
     platform: iOS
     sources:
       - App
+      - Brand
       - Core
       - ScreenTime
       - path: ../filters/attention.js
@@ -37,6 +38,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.attention.app
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_ENTITLEMENTS: screen-time.entitlements
         ENABLE_USER_SCRIPT_SANDBOXING: NO
         INFOPLIST_FILE: App/Info.plist
@@ -63,14 +65,14 @@ targets:
     sources: [ShieldAction, Core]
   ShieldConfiguration:
     templates: [Extension]
-    sources: [ShieldConfiguration, Core, ScreenTime/Selections.swift]
+    sources: [ShieldConfiguration, Brand, Core, ScreenTime/Selections.swift]
   Report:
     type: extensionkit-extension
     templates: [Extension]
-    sources: [Report]
+    sources: [Report, Brand]
   Widget:
     templates: [Extension]
-    sources: [Widget, Core]
+    sources: [Widget, Core, Brand]
     settings:
       base:
         CODE_SIGN_ENTITLEMENTS: widget.entitlements

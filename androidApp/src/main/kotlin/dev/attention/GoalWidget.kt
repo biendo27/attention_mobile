@@ -9,6 +9,9 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
+import android.os.Build
+import android.util.SizeF
+import android.view.View
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -41,15 +44,17 @@ class GoalWidget : AppWidgetProvider() {
                 Intent(context, MainActivity::class.java), FLAG_IMMUTABLE)
             val start = PendingIntent.getBroadcast(context, 0,
                 Intent(context, GoalWidget::class.java).setAction(START), FLAG_IMMUTABLE)
+            val total = current.focusTotals(at)[at.day] ?: 0
+            val focused = if (total in 1..59_999) "<1" else (total / 60_000).toString()
             val title = when {
-                current.hideGoal -> "Attention"
-                current.goal.isBlank() -> current.say("Set today’s priority", "Đặt ưu tiên hôm nay")
+                current.hideGoal -> current.say("Today · $focused min", "Hôm nay · $focused phút")
+                current.goal.isBlank() -> current.say("Add a goal", "Thêm mục tiêu")
                 current.goalDone -> "✓ " + current.goal
                 else -> current.goal
             }
             val timer = current.timer
             val label = when {
-                timer.phase == Phase.IDLE -> current.say("Start focus", "Tập trung") + " · " +
+                timer.phase == Phase.IDLE -> current.say("Start focus", "Tập trung") + "\n" +
                     current.focusMinutes + current.say(" min", " phút")
                 timer.pausedMs > 0 -> current.say("Paused", "Đã tạm dừng")
                 else -> {
@@ -60,12 +65,33 @@ class GoalWidget : AppWidgetProvider() {
                     phase + current.say(" until ", " đến ") + until
                 }
             }
-            widgets.updateAppWidget(ids, RemoteViews(context.packageName, R.layout.goal).apply {
+            val style = NativeStyle(context, context.isDark(current))
+            fun layout(compact: Boolean = false, withArt: Boolean = false) = RemoteViews(
+                context.packageName, if (compact) R.layout.goal_slim else R.layout.goal
+            ).apply {
                 setTextViewText(R.id.priority, title)
                 setTextViewText(R.id.focus, label)
-                setOnClickPendingIntent(R.id.priority, open)
-                setOnClickPendingIntent(R.id.focus, if (timer.phase == Phase.IDLE) start else open)
-            })
+                val dark = style.dark
+                setInt(R.id.widget, "setBackgroundResource", if (dark) R.drawable.widget_night else R.drawable.widget_paper)
+                if (!compact) setTextColor(R.id.widget_name, style.accent)
+                setTextColor(R.id.priority, style.ink)
+                val icon = if (timer.phase == Phase.IDLE) R.drawable.widget_play else R.drawable.widget_timer
+                if (compact) setTextViewCompoundDrawablesRelative(R.id.focus, icon, 0, 0, 0)
+                else setImageViewResource(R.id.widget_icon, icon)
+                setOnClickPendingIntent(if (compact) R.id.priority else R.id.summary, open)
+                setOnClickPendingIntent(if (compact) R.id.focus else R.id.focus_panel, if (timer.phase == Phase.IDLE) start else open)
+                if (withArt) {
+                    setViewVisibility(R.id.widget_lake, View.VISIBLE)
+                    setImageViewBitmap(R.id.widget_lake, style.lake(4))
+                    setOnClickPendingIntent(R.id.widget_lake, open)
+                }
+            }
+            val views = if (Build.VERSION.SDK_INT >= 31) RemoteViews(mapOf(
+                SizeF(160f, 48f) to layout(compact = true),
+                SizeF(160f, 88f) to layout(),
+                SizeF(160f, 182f) to layout(withArt = true),
+            )) else layout(compact = true)
+            widgets.updateAppWidget(ids, views)
             val next = minOf(at.nextMidnightMs, timer.endMs.takeIf { it > at.nowMs } ?: Long.MAX_VALUE)
             alarm.set(AlarmManager.RTC, next, redraw)
         }

@@ -1,5 +1,6 @@
 package dev.attention
 
+import androidx.compose.ui.graphics.ImageBitmap
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -12,6 +13,7 @@ enum class Group { PROMPT, BLOCK, ALLOW, BUDGET }
 enum class Viewer { YOUTUBE, FACEBOOK, INSTAGRAM }
 data class AppChoice(val id: String, val label: String)
 enum class Decision { ALLOW, BLOCK, PROMPT }
+@Serializable enum class Appearance { SYSTEM, LIGHT, DARK }
 
 @Serializable enum class Phase { IDLE, FOCUS, BREAK }
 @Serializable data class Timer(
@@ -26,6 +28,7 @@ enum class Decision { ALLOW, BLOCK, PROMPT }
 @Serializable data class Schedule(val start: Int, val end: Int) // daily, end exclusive
 @Serializable data class AttentionState(
     val language: String = "vi",
+    val appearance: Appearance = Appearance.SYSTEM,
     val goal: String = "",
     val goalDone: Boolean = false,
     val goalDay: Int = -1,
@@ -61,6 +64,7 @@ interface AttentionPlatform {
     fun status(access: Access): Grant
     fun request(access: Access)
     fun applications(): List<AppChoice> = emptyList()
+    fun applicationIcon(id: String): ImageBitmap? = null
     fun requestPass() {} // choose an opaque iOS app for emergency access
     fun pick(group: Group) {} // opaque iOS selection
     fun selectedCount(group: Group): Int = read().apps[group].orEmpty().size
@@ -68,5 +72,6 @@ interface AttentionPlatform {
     suspend fun usageMinutes(): Map<Int, Int> = emptyMap()
     fun showReport(week: Boolean) {}
     fun open(viewer: Viewer)
+    fun applyBarStyle(dark: Boolean) {}
     fun deleteHistory() {} // clear any additional host-local history
 }

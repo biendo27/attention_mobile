@@ -1,11 +1,11 @@
 package dev.attention
 
 import android.Manifest
-import android.app.AlertDialog
 import android.app.NotificationManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.net.Uri
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -13,8 +13,12 @@ import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.WindowCompat
+import androidx.core.graphics.drawable.toBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import android.content.pm.PackageManager
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -30,7 +34,7 @@ class MainActivity : ComponentActivity(), AttentionPlatform {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = true
+        enableEdgeToEdge()
         protectPreview(read())
         setContent { AttentionApp(this@MainActivity) }
         lifecycleScope.launch {
@@ -46,6 +50,13 @@ class MainActivity : ComponentActivity(), AttentionPlatform {
     override fun onResume() {
         super.onResume()
         refresh(change())
+    }
+
+    override fun applyBarStyle(dark: Boolean) {
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !dark
+            isAppearanceLightNavigationBars = false
+        }
     }
 
     override val isIos = false
@@ -73,29 +84,18 @@ class MainActivity : ComponentActivity(), AttentionPlatform {
         else -> Grant.UNKNOWN
     }
 
-    override fun request(access: Access) {
-        val state = read()
-        val explanation = when (access) {
-            Access.PROTECTION -> state.say(
-                "Allow Attention in Accessibility to detect selected apps and show prompts or temporary blocks. After you choose Continue this time, Attention checks window changes across apps until you leave, without reading other apps’ content. Optional feed filtering inspects interface IDs on those screens. No screen content is stored or sent. Revoke access anytime in Settings.",
-                "Cho phép Attention trong Trợ năng để nhận biết ứng dụng đã chọn và nhắc hoặc chặn tạm thời. Khi chọn Tiếp tục lần này, Attention chỉ theo dõi việc chuyển cửa sổ giữa các ứng dụng cho đến khi bạn rời đi, không đọc nội dung ứng dụng khác. Bộ lọc tùy chọn kiểm tra mã giao diện trên các màn hình này. Không lưu hay gửi nội dung màn hình. Có thể thu hồi quyền trong Cài đặt.")
-            Access.USAGE -> state.say(
-                "Usage access shows time spent in selected apps and checks your daily budget locally. Android grants access to all usage events. Only selected app totals are shown.",
-                "Quyền truy cập dữ liệu sử dụng cho phép đọc sự kiện của mọi ứng dụng. Attention chỉ tính thời gian các ứng dụng đã chọn và kiểm tra hạn mức trên thiết bị.")
-            Access.NOTIFICATIONS -> state.say("Allow local alerts at 80% and 100% of your budget.",
-                "Cho phép nhắc khi đạt 80% và 100% hạn mức.")
-        }
-        AlertDialog.Builder(this).setTitle("Attention").setMessage(explanation)
-            .setNegativeButton(state.say("Cancel", "Hủy"), null)
-            .setPositiveButton(state.say("Continue", "Tiếp tục")) { _, _ -> requestSystem(access) }.show()
+    override fun applicationIcon(id: String) = try {
+        packageManager.getApplicationIcon(id).toBitmap(96, 96).asImageBitmap()
+    } catch (_: PackageManager.NameNotFoundException) {
+        null // The app may have been uninstalled while the picker was open.
     }
 
-    private fun requestSystem(access: Access) {
+    override fun request(access: Access) {
         val first = !prefs.getBoolean(access.name, false)
-        prefs.edit().putBoolean(access.name, true).apply()
+        prefs.edit { putBoolean(access.name, true) }
         val intent = when (access) {
             Access.PROTECTION -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-            Access.USAGE -> Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:$packageName"))
+            Access.USAGE -> Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, "package:$packageName".toUri())
                 .takeIf { it.resolveActivity(packageManager) != null } ?: Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
             Access.NOTIFICATIONS -> {
                 if (Build.VERSION.SDK_INT >= 33 && (first ||

@@ -68,6 +68,10 @@ struct Snapshot: Decodable {
 
     var timer = Session()
     var language = "vi"
+    var appearance: String?
+    var focusMinutes: Int?
+    var breakMinutes: Int?
+    var goalDone: Bool?
     var goal = ""
     var goalDay = -1
     var hideGoal = true
